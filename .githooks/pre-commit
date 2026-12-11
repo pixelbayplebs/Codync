@@ -71,7 +71,11 @@ shared_copy() {
     staged=$(mktemp -d)
     git archive "$tree" | tar -x -C "$staged"
     mkdir -p "$snapshot"
-    rsync -rlpc --delete --exclude=node_modules "$staged/" "$snapshot/"
+    if command -v rsync >/dev/null; then
+        rsync -rlpc --delete --exclude=node_modules "$staged/" "$snapshot/"
+    else
+        python -I "$(git rev-parse --show-toplevel)/tools/sync-tree.py" "$staged" "$snapshot"
+    fi
     rm -rf "$staged"
 }
 
