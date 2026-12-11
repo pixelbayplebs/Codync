@@ -70,11 +70,17 @@ impl Store {
     }
 
     pub fn kv_get(&self, k: &str) -> Option<String> {
+        if let crate::profiles::shared_kv::Read::Shared(shared) = crate::profiles::shared_kv::get(k) {
+            return shared;
+        }
         let c = self.db.locked();
         logged("kv", c.query_row("SELECT v FROM kv WHERE k = ?", [k], |r| r.get(0)).optional()).flatten()
     }
 
     pub fn kv_set(&self, k: &str, v: &str) -> Result<()> {
+        if let Some(shared) = crate::profiles::shared_kv::set(k, v) {
+            return shared;
+        }
         let c = self.db.locked();
         c.execute("INSERT INTO kv(k, v) VALUES(?1, ?2) ON CONFLICT(k) DO UPDATE SET v = ?2", params![k, v])?;
         Ok(())

@@ -493,8 +493,25 @@ pub fn settle(store: &Store, cfg: &mut BotConfig) -> Result<()> {
 }
 
 fn settled(store: &Store, backend: &str, command: Option<&str>, profile: Option<String>) -> Result<Option<String>> {
-    let Some(id) = profile.filter(|id| !id.is_empty()) else { return Ok(None) };
     let custom = command.is_some_and(|c| !c.trim().is_empty());
+    let profile = profile.filter(|id| !id.is_empty());
+    // A profile (`profiles::config`) runs its bots on its own logins.
+    let profile = match crate::profiles::config::current().filter(|_| !custom) {
+        Some(own) => {
+            let listed: Vec<&str> = own
+                .logins
+                .iter()
+                .map(String::as_str)
+                .filter(|id| {
+                    *id == crate::profiles::config::DEFAULT_LOGIN
+                        || resolve(store, backend, Some(id)).is_ok_and(|f| f.is_some())
+                })
+                .collect();
+            crate::profiles::config::pick(&own.name, &listed, profile)?
+        }
+        None => profile,
+    };
+    let Some(id) = profile else { return Ok(None) };
     Ok(resolve(store, backend, Some(&id))?.filter(|_| !custom).map(|_| id))
 }
 

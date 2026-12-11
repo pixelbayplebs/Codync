@@ -62,7 +62,12 @@ pub fn set_managed(store: &Store) -> Result<()> {
 pub fn computer_name(store: &Store) -> String {
     let named = |key| store.kv_get(key).filter(|n| !n.trim().is_empty());
     if !is_managed(store) {
-        return named(OWN_NAME_KEY).unwrap_or_else(crate::service::host_name);
+        // A profile's computer is `<host> · <profile>` until the user names it (`profiles`).
+        let host = || match crate::profiles::config::current() {
+            Some(profile) => format!("{} · {}", crate::service::host_name(), profile.name),
+            None => crate::service::host_name(),
+        };
+        return named(OWN_NAME_KEY).unwrap_or_else(host);
     }
     named(NAME_KEY).unwrap_or_else(|| NAME.into())
 }

@@ -185,7 +185,7 @@ impl Skill {
 }
 
 fn skills_dir() -> PathBuf {
-    crate::service::data_dir().join("skills")
+    crate::profiles::shared_or_data_dir().join("skills")
 }
 
 /// Lowercase ASCII letters, digits and dashes; never empty, never a path.

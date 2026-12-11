@@ -32,7 +32,8 @@ fn id(store: &Store) -> Result<Option<String>> {
 
 /// Makes the lead, with its check-in, on a computer that never had one: a lead the user deleted stays deleted.
 pub async fn ensure(hub: &Arc<Hub>) -> Result<()> {
-    if id(&hub.store)?.is_some() || hub.store.kv_get(CHECK_IN_KEY).is_some() {
+    // A new profile joins bots the others already share (`profiles`): its lead is one of them, if the user picks one.
+    if id(&hub.store)?.is_some() || hub.store.kv_get(CHECK_IN_KEY).is_some() || crate::profiles::shared_bots::any() {
         return Ok(());
     }
     let cfg = crate::agent::new_bot::with_defaults(hub, json!({"name": NAME, "avatarColor": "black"})).await?;

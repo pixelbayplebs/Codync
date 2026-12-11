@@ -24,6 +24,7 @@ mod mcp;
 mod network;
 mod network_cli;
 mod pair_cli;
+mod profiles;
 mod prompt;
 mod remote;
 mod routines;
@@ -83,6 +84,9 @@ pub fn http() -> &'static reqwest::Client {
 struct Cli {
     #[command(subcommand)]
     cmd: Option<Sub>,
+    /// Run as this profile (`codync-host profile list`): its data folder, port and shared bots.
+    #[arg(long, global = true)]
+    profile: Option<String>,
 }
 
 #[derive(Subcommand)]
@@ -95,6 +99,11 @@ enum Sub {
         /// interfaces so the phone can reach it over Tailscale/LAN.
         #[arg(long)]
         bind: Option<std::net::IpAddr>,
+    },
+    /// Profiles: several hosts on this computer sharing bots, memory and settings.
+    Profile {
+        #[command(subcommand)]
+        action: profiles::cli::Action,
     },
     /// Show a one-time pairing QR code for the Codync iOS app (the host must be running).
     Pair {
@@ -410,6 +419,7 @@ fn main() -> Result<()> {
     if std::env::args_os().nth(1).is_some_and(|arg| arg == workflows::SCRIPT_WORKER_ARG) {
         return workflows::script_worker();
     }
+    profiles::cli::enter_from_args()?;
     host_main()
 }
 
@@ -420,7 +430,8 @@ async fn host_main() -> Result<()> {
     agent::init_runtime();
     let cli = Cli::parse();
     match cli.cmd.unwrap_or(Sub::Serve { port: service::DEFAULT_PORT, bind: None }) {
-        Sub::Serve { port, bind } => serve(bind, port).await,
+        Sub::Serve { port, bind } => serve(bind, profiles::cli::port_or(port)).await,
+        Sub::Profile { action } => profiles::cli::run(&service::data_dir(), action),
         Sub::Pair { port, json } => pair_cli::pair(port, json).await,
         Sub::Info { port, json } => info(port, json).await,
         Sub::Send(args) => send_cli::run(args).await,

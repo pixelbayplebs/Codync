@@ -1,0 +1,35 @@
+Profiles let one computer run several Codync setups side by side, for example **Personal** and **Work**. Each profile is its own computer in the Codync app on your phone, with its own chats, threads and paired devices. The bots, their memory, skills and agent logins are shared, so a bot you set up once is there in every profile.
+
+Bots in one profile can't message bots in another: each profile's work stays in that profile.
+
+## Add a profile
+
+The data folder you already have (`~/.codync`) is your first profile. Add more from a terminal:
+
+```
+codync-host profile add Work --color "#f97316" --login <login id>
+```
+
+- `--login` limits the profile's bots to that agent login; repeat it for more, and add `default` for the agent's own login. Without it, the profile's bots may use any login.
+- `--port` picks the profile's port; by default it takes the first free one from 19230.
+- The first time, `--root-name` names the profile your existing folder becomes (default **Main**).
+
+`codync-host profile list` shows every profile with its port and folder. `codync-host profile remove Work` moves its folder to `profiles-removed/` in your data folder, where it stays until you delete it.
+
+Start a profile with `codync-host serve --profile Work`. Its computer is named after your computer and the profile, such as **Desk · Work**, until you rename it.
+
+## On your phone
+
+Pair each profile once, like another computer. Every profile then shows up as its own computer in the same account.
+
+The phone lists every agent login on the computer. If you pick a login the profile doesn't allow, the bot isn't saved, and the error names the profile.
+
+## On the desktop
+
+The desktop app shows every running profile in one window, each in its own section of the bot list, with its own colour.
+
+A shared bot appears once in each profile. Opening it from a profile's section opens that profile's chat with it.
+
+## Routines
+
+A routine runs in the profile it's saved in. In the routine editor on the desktop, **Profile** picks which one: choosing another profile moves the routine there.

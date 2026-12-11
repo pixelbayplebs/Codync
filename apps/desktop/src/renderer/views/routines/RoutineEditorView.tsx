@@ -4,7 +4,7 @@ import { Icon } from '../../components/Icon'
 import { Dialog, ModalHeader, Sheet } from '../../components/Overlay'
 import { HStack, Spacer, VStack } from '../../components/Stack'
 import { Text } from '../../components/Text'
-import { useStore } from '../../store/context'
+import { useApp, useStore } from '../../store/context'
 import { durationText, emptyDraft, errorText, folderField, repeatChoice, sameDraft, scheduleLine, type Routine, type RoutineScheduleDraft, type RoutineSchedulePreview } from './routine'
 import { lastPathComponent } from '../bots/drafts'
 import { FolderPicker } from '../bots/FolderPicker'
@@ -27,6 +27,10 @@ export function RoutineEditorView({ botId, routine, saved }: {
   const tr = useTr()
   const durationLocale = useIntlLocale()
   const store = useStore()
+  // Fork: a shared bot is in every profile; a routine runs on the profile it's saved in (docs/plans/profiles.md).
+  const profiles = useApp().profileStores(botId)
+  const [profile, setProfile] = useState(store.computer.id)
+  const target = profiles.find((s) => s.computer.id === profile) ?? store
   const [name, setName] = useState(routine?.name ?? '')
   const [instruction, setInstruction] = useState(routine?.instruction ?? '')
   const [schedule, setSchedule] = useState<RoutineScheduleDraft>(emptyDraft)
@@ -107,17 +111,20 @@ export function RoutineEditorView({ botId, routine, saved }: {
     setBusy(true)
     setError(null)
     try {
-      const client = await store.ready()
+      const moving = target !== store
+      const client = await target.ready()
       const result = await client.call<{ routine: Routine }>('saveRoutine', {
         botId,
-        id: routine?.id ?? null,
+        id: moving ? null : (routine?.id ?? null),
         name,
         instruction,
         schedule,
         timeoutSeconds: timeout,
-        ...folderField(folder, store.routinesHaveFolders),
+        ...folderField(folder, target.routinesHaveFolders),
       })
-      saved(result.routine)
+      // Moved to another profile: it's no longer this one's.
+      if (moving && routine) await (await store.ready()).call('deleteRoutine', { botId, id: routine.id })
+      saved(moving ? null : result.routine)
     } catch (e) {
       setError(errorText(e))
     } finally {
@@ -171,6 +178,12 @@ export function RoutineEditorView({ botId, routine, saved }: {
               <Field label={tr('Instruction')}>
                 <textarea className="routine-input" value={instruction} placeholder={tr('Describe what this bot should do each time it runs.')} onChange={(e) => setInstruction(e.target.value)} />
               </Field>
+              {profiles.length > 1 ? (
+                <Field label={tr('Profile')}>
+                  <SegmentedChoice selection={profile} onChange={setProfile}
+                    options={profiles.map((s) => ({ id: s.computer.id, label: s.hello?.profile?.name ?? s.hostName }))} />
+                </Field>
+              ) : null}
               {store.routinesHaveFolders ? (
                 <Field label={tr('Folder')} detail={tr('Each run works here in a thread of its own.')}>
                   <HStack gap={8}>

@@ -340,7 +340,7 @@ mod tests {
         let store = Store::open(std::path::Path::new(":memory:")).expect("store");
         let id = uuid::Uuid::new_v4().to_string();
         crate::agent::login_profiles::tests::insert(&store, &[(&id, "antigravity")]);
-        let slot = crate::service::data_dir().join("login-profiles").join("antigravity").join(&id);
+        let slot = crate::profiles::shared_or_data_dir().join("login-profiles").join("antigravity").join(&id);
         let auth_state = slot.join("antigravity-acp/cache/acp-auth-state.json");
         std::fs::create_dir_all(auth_state.parent().expect("parent")).expect("mkdir");
         std::fs::write(&auth_state, r#"{"methodId":"gemini-api-key"}"#).expect("write stale auth state");

@@ -896,6 +896,8 @@ export function normalizeScreen(raw: Partial<ScreenState> | undefined | null): S
 }
 
 export interface Hello {
+  /** Fork: the profile this host runs as (`codync-host profile`), null when it isn't one. */
+  profile?: { name: string, color?: string | null } | null
   iconsRevision?: number
   icons?: import('./custom-icons').CustomIcons
   hostId: string

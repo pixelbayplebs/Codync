@@ -26,6 +26,7 @@ const snapshot: HostSnapshot = {
   local: { computerId: macBook.id, baseURL: LOCAL_URL, token: 'demo' },
   dev: false,
   logPath: '',
+  profiles: [],
 }
 const account: AccountState = { ready: true, configured: false, busy: false, error: null, user: null, cloudURL: null }
 const sshState: SSHState = {

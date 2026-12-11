@@ -47,7 +47,7 @@ export function hostUpdateFixture(options: { environment?: 'main' | 'dev'; platf
     },
   }
   const module = loadMainModule<typeof import('../../main/host-controller.ts')>('host-controller', {
-    'node:events': { EventEmitter }, 'node:crypto': crypto, 'node:path': path, 'node:fs': fs,
+    'node:events': { EventEmitter }, 'node:crypto': crypto, 'node:path': path.posix, 'node:fs': fs,
     'node:os': { homedir: () => '/home/test', platform: () => platform, tmpdir: () => '/tmp' },
     'node:child_process': {
       execFileSync: () => service(),

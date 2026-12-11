@@ -12,7 +12,7 @@ use std::sync::Mutex;
 
 /// Where every account's slot is.
 fn slots() -> PathBuf {
-    crate::service::data_dir().join("login-profiles")
+    crate::profiles::shared_or_data_dir().join("login-profiles")
 }
 
 /// Who the default login of each agent is signed in as, read from its files by [`refresh_default`].
