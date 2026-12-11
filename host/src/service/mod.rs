@@ -408,7 +408,9 @@ mod tests {
     #[test]
     fn unit_tests_keep_out_of_the_real_data_folder() {
         assert!(
-            std::env::var_os("CODYNC_HOME").is_some() || !data_dir().starts_with(home()),
+            // Not under the real data folder (Windows keeps the temp folder under the home folder).
+            std::env::var_os("CODYNC_HOME").is_some()
+                || !data_dir().starts_with(home().join(crate::environment::Environment::current().data_folder())),
             "{}",
             data_dir().display()
         );

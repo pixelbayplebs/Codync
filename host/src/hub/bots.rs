@@ -42,6 +42,16 @@ impl Hub {
         if cfg.auto_name {
             crate::chat::naming::PLACEHOLDER.clone_into(&mut cfg.name);
         }
+        self.insert_bot(cfg, check)
+    }
+
+    /// Adds bot `cfg` another profile made, under its id (`profiles::shared_bots`).
+    pub(crate) fn adopt_bot(self: &Arc<Self>, mut cfg: BotConfig) -> Result<Value> {
+        cfg.position = self.new_bot_position()?;
+        self.insert_bot(cfg, || Ok(()))
+    }
+
+    fn insert_bot(self: &Arc<Self>, mut cfg: BotConfig, check: impl FnOnce() -> Result<()>) -> Result<Value> {
         if cfg.is_group() {
             cfg.members = crate::chat::group::valid_members(&self.store, &cfg.id, &cfg.members)?;
             // The same bots again: open the group they already share (Grok Bot's rule).
@@ -79,6 +89,7 @@ impl Hub {
             self.start_actor(&cfg.id)?;
             crate::market::agent_sign_in::ask_before_first_message(self, &cfg);
         }
+        crate::profiles::shared_bots::publish(&cfg);
         self.emit_bot(&cfg.id);
         crate::usage::bots_changed(self);
         Ok(self.bot_value(&cfg.id).unwrap_or(Value::Null))
@@ -150,6 +161,7 @@ impl Hub {
                 crate::chat::work::bot_changed(self, &cfg);
             }
             crate::chat::group::chats::follow(self, &cfg);
+            crate::profiles::shared_bots::publish(&cfg);
             self.reconfigure(&id, cfg)?;
         }
         self.emit_bot(&id);
@@ -217,6 +229,7 @@ impl Hub {
             }
             self.stop_actor(id);
         }
+        crate::profiles::shared_bots::publish_deleted(id);
         // The rest goes only once its row is gone: a delete that fails leaves a live bot as it was, still under its
         // ceiling, running its routines and closed to cloud assistants (#715).
         self.end_turn(id);

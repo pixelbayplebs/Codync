@@ -7,6 +7,7 @@ import { app, autoUpdater, BrowserWindow, clipboard, dialog, ipcMain, nativeThem
 import type { HostSnapshot, TraySummary, WindowCommand } from '../shared/ipc'
 import { chatWindowMinHeight, chatWindowMinWidth } from '../shared/chat-layout'
 import { devPort, HostController } from './host-controller'
+import { Profiles } from './profiles'
 import { registerFileSaves } from './file-saves'
 import { keepArtifactsInFrame, registerArtifacts, registerArtifactScheme } from './artifacts'
 import { registerRemoteKeyboard } from './remote-keyboard'
@@ -54,6 +55,10 @@ function computerName() {
 // instead of left to Chromium's default, so an Electron upgrade can't quietly turn it off.
 app.commandLine.appendSwitch('force-fieldtrials', 'WebRTC-EnableDtlsPqc/Enabled/')
 
+// Windows: Chromium's native occlusion check can mark a window hidden behind others (after Alt+Tab) as occluded and
+// never wake it, so it stops painting and resizing while text still selects. Off, a covered window keeps rendering.
+if (process.platform === 'win32') app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
+
 // UI checks drive the renderer over the DevTools protocol (development builds only).
 if (!app.isPackaged && process.env.CODYNC_REMOTE_DEBUG) {
   app.commandLine.appendSwitch('remote-debugging-port', process.env.CODYNC_REMOTE_DEBUG)
@@ -63,6 +68,7 @@ if (!app.isPackaged && process.env.CODYNC_REMOTE_DEBUG) {
 }
 
 const host = new HostController()
+const profiles = new Profiles()
 const reportError = registerErrorReports(host)
 registerRendererRecovery(host)
 host.on('setupFailed', reportHostSetupFailure)
@@ -82,7 +88,7 @@ function rendererURL(page: string) {
 const background = () => (nativeTheme.shouldUseDarkColors ? '#0A0A0A' : '#FFFFFF')
 
 function snapshot(): HostSnapshot {
-  return { state: host.state, local: host.local, dev: devPort !== null, logPath: host.logPath }
+  return { state: host.state, local: host.local, profiles: profiles.hosts, dev: devPort !== null, logPath: host.logPath }
 }
 
 /** The chat window: roster on the left, the conversation on the right (Grok Bot's desktop layout). */
@@ -289,11 +295,14 @@ if (yieldsToInstall()) {
     account.register(() => BrowserWindow.getAllWindows())
     updates.register(() => BrowserWindow.getAllWindows())
     applyMenu(resolvedLanguage('system', app.getLocale()), send)
-    host.on('change', () => {
+    const hostChanged = () => {
       const s = snapshot()
       for (const w of BrowserWindow.getAllWindows()) w.webContents.send('host:change', s)
       tray.hostChanged()
-    })
+    }
+    host.on('change', hostChanged)
+    profiles.on('change', hostChanged)
+    profiles.start()
     nativeTheme.on('updated', () => {
       // Only the opaque windows: a color on the transparent notch island paints its whole panel.
       for (const w of [chat, pairing]) w?.setBackgroundColor(background())

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { pruneOrphanAccounts, pruneSandboxes, worktreeGone } from './prune.mjs'
 
@@ -71,7 +72,7 @@ test('a sandbox that starts while the accounts are listed keeps its account', as
 })
 
 test('a sandbox\'s worktree is gone when its folder or its .git is', () => {
-  const there = new Set(['/w/kept', '/w/kept/.git', '/w/half'])
+  const there = new Set(['/w/kept', join('/w/kept', '.git'), '/w/half'])
   const exists = (path) => there.has(path)
   assert.equal(worktreeGone('/w/missing', exists), true)
   assert.equal(worktreeGone('/w/half', exists), true, 'a removal cut short')

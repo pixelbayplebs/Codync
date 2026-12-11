@@ -21,7 +21,7 @@ const KEEP_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 
 /// A layer's folder: the shared one (`None`), or a bot's own.
 pub fn folder(bot: Option<&str>) -> PathBuf {
-    let data = crate::service::data_dir();
+    let data = crate::profiles::shared_or_data_dir();
     match bot {
         Some(id) => data.join("bots").join(id).join("bot-memory"),
         None => data.join("shared-memory"),

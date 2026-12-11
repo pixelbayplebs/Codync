@@ -79,6 +79,12 @@ export const docSections: { title: string; pages: DocPage[] }[] = [
           "Have a bot do work on a schedule or when a webhook arrives: set it up in the routine editor or by asking the bot.",
       },
       {
+        slug: "profiles",
+        title: "Profiles",
+        description:
+          "Run Personal, Work and other profiles on one computer: each its own computer on your phone, with bots, memory and logins shared.",
+      },
+      {
         slug: "workflows",
         title: "Workflows",
         description:

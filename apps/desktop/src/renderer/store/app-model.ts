@@ -44,7 +44,7 @@ export interface PairingAsk {
  * computer, the selection, and what the menu bar shows. Mirrors kit's `AccountStore`.
  */
 export class AppModel extends Observable {
-  host: HostSnapshot = { state: { kind: 'starting' }, local: null, dev: false, logPath: '' }
+  host: HostSnapshot = { state: { kind: 'starting' }, local: null, profiles: [], dev: false, logPath: '' }
   computers: Computer[] = []
   stores = new Map<string, BotStore>()
   selection: BotRef | null = null
@@ -112,7 +112,33 @@ export class AppModel extends Observable {
     } else if (!local && old) {
       this.detach(old.computerId)
     }
+    this.syncProfiles(snapshot.profiles)
     this.changed()
+  }
+
+  /** Fork: the other profiles' hosts on this computer, each a loopback computer of its own (docs/plans/profiles.md). */
+  private profileHosts = new Map<string, LocalHost>()
+
+  /** This computer's hosts, the app's own and each profile's, that hold bot `botId` (a shared bot is in each). */
+  profileStores(botId: string): BotStore[] {
+    const ids = [this.host.local?.computerId, ...this.profileHosts.keys()]
+    return ids.flatMap((id) => (id ? this.stores.get(id) ?? [] : [])).filter((store) => store.bots.has(botId))
+  }
+
+  private syncProfiles(hosts: LocalHost[]) {
+    for (const [id, old] of this.profileHosts) {
+      if (!hosts.some((h) => h.computerId === id && h.token === old.token && h.baseURL === old.baseURL)) {
+        this.profileHosts.delete(id)
+        this.detach(id)
+      }
+    }
+    for (const host of hosts) {
+      if (this.profileHosts.has(host.computerId)) continue
+      this.profileHosts.set(host.computerId, host)
+      const cached = this.computers.find((c) => c.id === host.computerId)
+      const computer: Computer = { ...(cached ?? { id: host.computerId, name: 'Profile', signKey: '', urls: [] }), color: host.color ?? cached?.color ?? null }
+      this.attach(computer, new BotStore(computer, true, () => new LoopbackTransport(host.baseURL, host.token)))
+    }
   }
 
   openScreen(computerId: string | null, watching: string | null = null) {

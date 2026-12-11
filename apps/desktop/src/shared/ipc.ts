@@ -23,11 +23,15 @@ export interface LocalHost {
   computerId: string
   baseURL: string
   token: string
+  /** Fork: a profile's colour from its `profile.json`, for its computer badge. */
+  color?: string | null
 }
 
 export interface HostSnapshot {
   state: HostState
   local: LocalHost | null
+  /** Fork: this computer's other profiles' hosts that answer (`main/profiles.ts`). */
+  profiles: LocalHost[]
   /** Started against a manually run host (`CODYNC_PORT`). */
   dev: boolean
   logPath: string
