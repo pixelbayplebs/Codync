@@ -64,6 +64,7 @@ pub(super) async fn call(hub: &Arc<Hub>, method: &str, b: Value) -> Result<Contr
             str_arg(&b, "requestId")?,
             b["fromNodeId"].as_str(),
             b["input"].as_str().unwrap_or(""),
+            b.get("prompt").filter(|p| !p.is_null()),
         )?,
         "stopWorkflowRun" => hub.workflows.stop_run(hub, str_arg(&b, "runId")?)?,
         "decideWorkflowStep" => hub.workflows.decide(

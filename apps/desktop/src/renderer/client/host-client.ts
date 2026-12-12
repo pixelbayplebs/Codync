@@ -329,10 +329,15 @@ export class HostClient {
   /** One file for a message, in chunks: to `botId`'s chat, or with `taskId` to the thread of that task of the bot's;
    *  with no `botId` (''), for a thread starting without a bot. */
   async upload(botId: string, uploadId: string, name: string, data: Uint8Array, taskId?: string) {
+    return this.uploadTo({ ...(botId ? { botId } : {}), ...(taskId ? { taskId } : {}) }, uploadId, name, data)
+  }
+
+  /** One file, in chunks, for whatever `owner` names: a bot's chat or thread, or a workflow's prompted run (`workflowId`). */
+  async uploadTo(owner: { botId?: string; taskId?: string; workflowId?: string }, uploadId: string, name: string, data: Uint8Array) {
     let offset = 0
     do {
       const end = Math.min(offset + HostClient.uploadChunk, data.length)
-      await this.call('upload', { ...(botId ? { botId } : {}), ...(taskId ? { taskId } : {}), uploadId, name, data: toBase64(data.subarray(offset, end)), offset, done: end === data.length }, 60_000)
+      await this.call('upload', { ...owner, uploadId, name, data: toBase64(data.subarray(offset, end)), offset, done: end === data.length }, 60_000)
       offset = end
     } while (offset < data.length)
   }

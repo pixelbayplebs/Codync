@@ -158,7 +158,7 @@ Desktop wires are the graph. The terminal's outline is `outline.rs`. Source reta
 
 `NodeKind`: `trigger`, `prompt`, `agent`, `condition`, `approval`, `output`, `text`, `note`, `shape`. The first six run. The last three are annotations, plus ink strokes on the graph.
 
-`TriggerKind`: `manual`, `schedule`, `webhook`. `Branch`: `yes`, `no`. `PortType` is `text` only. `RunSource`: `manual`, `schedule`, `webhook`. `RunStatus` and `StepStatus` are enums, not free strings.
+`TriggerKind`: `manual`, `manualWithPrompt`, `schedule`, `webhook` (`manualWithPrompt` is stored as `manual` in `workflow_triggers`, whose check predates it; the node keeps its mode). `Branch`: `yes`, `no`. `PortType` is `text` only. `RunSource`: `manual`, `schedule`, `webhook`. `RunStatus` and `StepStatus` are enums, not free strings.
 
 A node has `id`, `kind`, `at`, `fields`, and optional schedule, size and style. Fields are a string map. The agent field `botId` is a bot on this computer. `task` is the instruction. A condition has `op` and `value`. An output has `target` (`notify` or `chat`) and, for chat, `botId`.
 
@@ -194,7 +194,7 @@ The outline is a reading order over the steps. Numbered rows show parent and chi
 
 ### Starting a run
 
-`run::start` builds an idempotency key: `manual:<request>`, `schedule:<node>:<when>`, or `webhook:<node>:<delivery>`. A repeat of that key returns the existing run. Under the workflow gate it then checks: the workflow exists, a trigger is present when one is required (`Add a trigger first`), a paused workflow refuses a schedule or webhook (`This workflow is paused`), and no run is open (`A run is already in progress`). A manual run of a graph that has steps and no trigger starts from the steps with no incoming line. A blank canvas, a script, or a schedule or webhook without a trigger needs a trigger.
+`run::start` builds an idempotency key: `manual:<request>`, `schedule:<node>:<when>`, or `webhook:<node>:<delivery>`. A repeat of that key returns the existing run. Under the workflow gate it then checks: the workflow exists, a trigger is present when one is required (`Add a trigger first`), a paused workflow refuses a schedule or webhook (`This workflow is paused`), and no run is open (`A run is already in progress`). A manual run that starts at a `manualWithPrompt` trigger (a whole run of a graph that has one, or a run from that trigger) needs a prompt: text or at least one file (`Write a prompt to run this workflow`); see [prompted runs](#prompted-runs). A manual run of a graph that has steps and no trigger starts from the steps with no incoming line. A blank canvas, a script, or a schedule or webhook without a trigger needs a trigger.
 
 A script insert freezes `script_text` and `exec = script`, then the gate drops and `script_run::replay` runs. A graph insert freezes `graph_json` and walks.
 
@@ -305,6 +305,19 @@ Android: `WorkflowTest.kt`.
 Terminal: key tests in the workflows modules, not pixels.
 
 End to end, after the change, on the computer under test: desktop `npm run dev` through create, connect, run and history; the iPhone simulator through the list, detail, a run and an approval; the Android emulator through the same path when the SDK is installed. A canvas check is the flow, not a single screenshot.
+
+
+## Prompted runs
+
+A trigger set to `manualWithPrompt` ("Manual with prompt") starts a run from what a person writes for it. On the desktop, Run (or running that trigger from its card) opens a sheet with the chat's own message box (`RunPromptSheet.tsx`, the model in `run-prompt.ts`): words, and files picked, dropped or pasted as in a chat. Closing the sheet starts nothing; a refused run keeps the sheet and its words open with the host's message under the box.
+
+- Files go up first with `upload` and `workflowId` (no `botId`), into the workflow's own folder, `~/.codync/workflows/<id>/uploads/<uploadId>/<name>`; `readUpload` takes `workflowId` the same way. The host checks the workflow exists before it names a folder.
+- `startWorkflowRun` takes `prompt: {text, attachments: [uploadId]}`. `service::start_run` trims the text, refuses more than `MAX_PROMPT_FILES` (20) files (`A prompt takes at most 20 files`), text over `MAX_INPUT` (`This prompt is too long`) and any id that is not a file in that workflow's uploads (`A file in this prompt isn't on this computer`; another workflow's file, a bot's file or a path is refused alike). `run::start` refuses a prompted run with neither text nor files. A plain `manual` trigger runs as before.
+- The text is the run's `payload`, so it is the trigger step's output and reaches the next steps as trigger data, labeled untrusted as any trigger's. The files' metadata is `workflow_runs.attachments` (JSON; the column is added on open, not by a numbered migration). Every agent step of the run copies them into its bot's own uploads (`uploads::root`) before its turn and its prompt ends with the same `[Attached files]` list a chat message gives, naming those copies. Copies run off the async threads (`spawn_blocking`); a file that vanished fails that step.
+- `workflowRun` and `workflowRuns` carry `prompt: {text, attachments: [{id, name, size}]}` for a prompted run (absent otherwise); the desktop's history lists its first line beside each run, and a past run shows its words and file names under the bar.
+- Analytics: `workflow_prompt_run` (host) with `outcome` `started`/`refused`, `files`, and `error` for a refusal.
+- The terminal UI can choose the mode but has no prompt box: Run on such a workflow shows the host's refusal. The iPhone and Android apps view workflows only and show the mode's name.
+- A Prompt node still takes no files: its text is saved with the graph, while files belong to one run.
 
 ## Next
 

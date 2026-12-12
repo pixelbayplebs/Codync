@@ -8,14 +8,55 @@ use crate::store::{EntryKind, Lane, now_ms};
 use anyhow::Result;
 use rusqlite::OptionalExtension;
 use rusqlite::params;
-use serde_json::json;
+use serde_json::{Value, json};
 use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub struct Prepared {
     pub lane: Lane,
     pub prompt: String,
     pub timeout: Duration,
+    /// A prompted run's files to copy into the step bot's uploads (from, to) before the turn starts.
+    pub copies: Vec<FileCopy>,
+}
+
+/// One of a run's files on its way from the workflow's folder to the step bot's uploads.
+#[derive(Debug, PartialEq, Eq)]
+pub struct FileCopy {
+    pub from: PathBuf,
+    pub to: PathBuf,
+}
+
+/// The list a chat message with files gives its agent, here naming where the files will be in the bot's own uploads,
+/// and the copies that put them there. A file whose id or name isn't an upload's is left out.
+pub(super) fn hand_off(files: &[Value], from: &Path, to: &Path) -> (String, Vec<FileCopy>) {
+    let copies: Vec<FileCopy> = files
+        .iter()
+        .filter_map(|meta| {
+            Some(FileCopy {
+                from: crate::chat::uploads::path_of(from, meta)?,
+                to: crate::chat::uploads::path_of(to, meta)?,
+            })
+        })
+        .collect();
+    if copies.is_empty() {
+        return (String::new(), copies);
+    }
+    let paths: Vec<PathBuf> = copies.iter().map(|c| c.to.clone()).collect();
+    (crate::chat::uploads::prompt_suffix(&paths), copies)
+}
+
+/// Blocking: run it off the async threads.
+pub fn copy_files(copies: &[FileCopy]) -> Result<()> {
+    use anyhow::Context as _;
+    for copy in copies.iter().filter(|c| c.from != c.to) {
+        if let Some(dir) = copy.to.parent() {
+            std::fs::create_dir_all(dir).context("creating the bot's upload folder")?;
+        }
+        std::fs::copy(&copy.from, &copy.to).context("A file of this run's prompt is gone")?;
+    }
+    Ok(())
 }
 
 /// The turn the actor is about to start. `None` when the step was already stopped.
@@ -77,7 +118,7 @@ pub fn begin(hub: &Hub, step_id: &str) -> Result<Option<Prepared>> {
         let turn = hub.store.max_turn(bot) + 1;
         let data = json!({"text": format!("Workflow · {}", row.5), "workflowId": row.2, "workflowTitle": row.5, "runId": row.3, "stepId": step_id, "notice": "workflow"});
         hub.add_entry_once(&format!("workflow-step-{step_id}"), &lane, EntryKind::Notice, turn, &data)?;
-        return Ok(Some(Prepared { lane, prompt, timeout: STEP_TIMEOUT }));
+        return Ok(Some(Prepared { lane, prompt, timeout: STEP_TIMEOUT, copies: Vec::new() }));
     }
     let graph: super::model::Graph = if let Some(raw) = row.4.as_deref().filter(|raw| !raw.is_empty()) {
         serde_json::from_str(raw)?
@@ -103,9 +144,22 @@ pub fn begin(hub: &Hub, step_id: &str) -> Result<Option<Prepared>> {
     let turn = hub.store.max_turn(&bot) + 1;
     let data = json!({"text": format!("Workflow · {}", row.5), "workflowId": row.2, "workflowTitle": row.5, "runId": row.3, "stepId": step_id, "notice": "workflow"});
     hub.add_entry_once(&format!("workflow-step-{step_id}"), &lane, EntryKind::Notice, turn, &data)?;
-    let prompt = frame_prompt(hub, &row.11, &bot, &row.5, task, incoming, false);
+    let mut prompt = frame_prompt(hub, &row.11, &bot, &row.5, task, incoming, false);
     let _ = turn;
-    Ok(Some(Prepared { lane, prompt, timeout: STEP_TIMEOUT }))
+    let files = match row.3.as_deref() {
+        Some(run_id) => run::run_files(&hub.store, run_id)?,
+        None => Vec::new(),
+    };
+    let mut copies = Vec::new();
+    if !files.is_empty()
+        && let Some(cfg) = hub.store.bot(&bot)?.map(|r| r.config)
+    {
+        let from = crate::agent::workspace::workflow_path(&row.2).join("uploads");
+        let (suffix, planned) = hand_off(&files, &from, &crate::chat::uploads::root(&cfg));
+        prompt.push_str(&suffix);
+        copies = planned;
+    }
+    Ok(Some(Prepared { lane, prompt, timeout: STEP_TIMEOUT, copies }))
 }
 
 /// A step prompt names another bot when this workflow belongs to one, and treats the trigger
@@ -274,7 +328,26 @@ fn refuses_other_bot(owner: &str, bot: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::refuses_other_bot;
+    use super::{copy_files, hand_off, refuses_other_bot};
+    use serde_json::json;
+
+    #[test]
+    fn a_prompt_s_files_reach_the_step_bot_s_own_uploads() {
+        let base = std::env::temp_dir().join(format!("codync-handoff-{}", uuid::Uuid::new_v4()));
+        let (from, to) = (base.join("workflow"), base.join("bot"));
+        let upload = uuid::Uuid::new_v4().to_string();
+        crate::chat::uploads::append(&from, &upload, "brief.txt", 0, b"hello", true).expect("uploaded");
+        let files = [json!({"id": upload, "name": "brief.txt", "size": 5}), json!({"id": "../x", "name": "y"})];
+        let (suffix, copies) = hand_off(&files, &from, &to);
+        let target = to.join(&upload).join("brief.txt");
+        assert!(suffix.contains(&target.display().to_string()), "{suffix}");
+        assert!(suffix.starts_with("\n\n[Attached files"), "the same list a chat message gives: {suffix}");
+        assert_eq!(copies.len(), 1, "a file outside the uploads is left out");
+        copy_files(&copies).expect("copied");
+        assert_eq!(std::fs::read(&target).expect("in the bot's uploads"), b"hello");
+        assert_eq!(hand_off(&[], &from, &to), (String::new(), Vec::new()), "a run without files adds nothing");
+        std::fs::remove_dir_all(&base).expect("clean up");
+    }
 
     #[test]
     fn an_aliased_call_cannot_name_another_bot() {

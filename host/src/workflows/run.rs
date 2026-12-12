@@ -40,9 +40,10 @@ pub fn start(
     request: &str,
     from: Option<&str>,
     source: RunSource,
-    payload: &str,
+    input: RunInput<'_>,
     scheduled_for: Option<i64>,
 ) -> Result<Value> {
+    let RunInput { text: payload, files } = input;
     let key = match source {
         RunSource::Manual => format!("manual:{request}"),
         RunSource::Schedule => format!("schedule:{}:{}", from.unwrap_or(""), scheduled_for.unwrap_or(0)),
@@ -65,11 +66,14 @@ pub fn start(
         if !enabled && source != RunSource::Manual {
             bail!("This workflow is paused");
         }
+        if source == RunSource::Manual && wants_prompt(&graph, from) && payload.trim().is_empty() && files.is_empty() {
+            bail!("Write a prompt to run this workflow");
+        }
         if open_run(&hub.store, id)?.is_some() {
             bail!("A run is already in progress");
         }
         let snapshot = graph.clone();
-        let new = NewRun { workflow: id, from, source, payload, scheduled_for, key: &key };
+        let new = NewRun { workflow: id, from, source, payload, files, scheduled_for, key: &key };
         if summary["source"].as_str() == Some("script") {
             Begun::Script(super::script_run::start_script(hub, &new, &summary, &snapshot)?)
         } else {
@@ -86,6 +90,19 @@ pub fn start(
     }
 }
 
+/// What a run starts with: the trigger's output, and a prompted run's files (`uploads` metadata).
+#[derive(Clone, Copy)]
+pub struct RunInput<'a> {
+    pub text: &'a str,
+    pub files: &'a [Value],
+}
+
+impl<'a> RunInput<'a> {
+    pub fn text(text: &'a str) -> Self {
+        Self { text, files: &[] }
+    }
+}
+
 /// What a new `workflow_runs` row records besides its graph: the workflow, where and why it starts, its idempotency key.
 #[derive(Clone, Copy)]
 pub(super) struct NewRun<'a> {
@@ -93,13 +110,29 @@ pub(super) struct NewRun<'a> {
     pub from: Option<&'a str>,
     pub source: RunSource,
     pub payload: &'a str,
+    /// The files of a prompted run (`uploads` metadata in the workflow's own folder).
+    pub files: &'a [Value],
     pub scheduled_for: Option<i64>,
     pub key: &'a str,
 }
 
+/// Whether a manual run from `from` (a whole run when `None`) starts at a trigger that asks for a prompt.
+fn wants_prompt(graph: &Graph, from: Option<&str>) -> bool {
+    let prompted = |node: &Node| {
+        node.kind == NodeKind::Trigger
+            && field_str(&node.fields, "trigger").and_then(super::model::TriggerKind::parse)
+                == Some(super::model::TriggerKind::ManualWithPrompt)
+    };
+    match from {
+        None => graph.nodes.iter().any(prompted),
+        Some(from) => graph.nodes.iter().any(|n| n.id == from && prompted(n)),
+    }
+}
+
 fn start_graph(hub: &Hub, new: &NewRun<'_>, summary: &Value, snapshot: &Graph) -> Result<Value> {
-    let NewRun { workflow: id, from, source, payload, scheduled_for, key } = *new;
+    let NewRun { workflow: id, from, source, payload, files, scheduled_for, key } = *new;
     let scope = scope_of(snapshot, from)?;
+    let files = (!files.is_empty()).then(|| serde_json::to_string(files)).transpose()?;
     check_ready(snapshot, &scope)?;
     let run_id = new_id();
     let now = now_ms();
@@ -107,8 +140,8 @@ fn start_graph(hub: &Hub, new: &NewRun<'_>, summary: &Value, snapshot: &Graph) -
         let number: i64 = tx.query_row("SELECT next_run_number FROM workflows WHERE id = ?1", [id], |r| r.get(0))?;
         tx.execute("UPDATE workflows SET next_run_number = ?2 WHERE id = ?1", params![id, number + 1])?;
         tx.execute(
-            "INSERT INTO workflow_runs(id, workflow_id, number, trigger_node_id, from_node_id, source, scheduled_for, idempotency_key, revision, graph_json, payload, status, started_at, updated_at)
-             VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,'running',?12,?12)",
+            "INSERT INTO workflow_runs(id, workflow_id, number, trigger_node_id, from_node_id, source, scheduled_for, idempotency_key, revision, graph_json, payload, status, started_at, updated_at, attachments)
+             VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,'running',?12,?12,?13)",
             params![
                 run_id,
                 id,
@@ -122,6 +155,7 @@ fn start_graph(hub: &Hub, new: &NewRun<'_>, summary: &Value, snapshot: &Graph) -
                 serde_json::to_string(snapshot)?,
                 payload,
                 now,
+                files,
             ],
         )?;
         if from.is_some_and(|node| snapshot.nodes.iter().any(|n| n.id == node && n.kind != NodeKind::Trigger)) {
@@ -730,6 +764,7 @@ pub fn run_detail(hub: &Hub, run_id: &str) -> Result<Value> {
             "startedAt": run.started,
             "endedAt": run.ended,
             "error": run.error,
+            "prompt": prompt_json(&run.payload, run.files.as_deref()),
             "graph": graph,
             "steps": steps.into_iter().map(|s| step_json(&s, &graph)).collect::<Vec<_>>(),
         }
@@ -758,9 +793,27 @@ fn step_json(step: &StepRow, graph: &Graph) -> Value {
     })
 }
 
+/// What a prompted run started from, for its history; `None` for every other run.
+fn prompt_json(text: &str, files: Option<&str>) -> Option<Value> {
+    let files: Vec<Value> = serde_json::from_str(files?).ok()?;
+    Some(json!({"text": clip(text), "attachments": files}))
+}
+
+/// The files a run started with, for its agent steps.
+pub(super) fn run_files(store: &Store, run: &str) -> Result<Vec<Value>> {
+    let raw: Option<String> = store.with_immediate(|tx| {
+        Ok(tx
+            .query_row("SELECT attachments FROM workflow_runs WHERE id = ?1", [run], |r| r.get(0))
+            .optional()?
+            .flatten())
+    })?;
+    Ok(raw.and_then(|raw| serde_json::from_str(&raw).ok()).unwrap_or_default())
+}
+
 pub fn step_title(node: &Node) -> String {
     match node.kind {
         NodeKind::Trigger => match field_str(&node.fields, "trigger") {
+            Some("manualWithPrompt") => "Manual with prompt",
             Some("schedule") => "Schedule",
             Some("webhook") => "Webhook",
             _ => "Manual",
@@ -792,6 +845,7 @@ struct RunRow {
     source: String,
     graph: String,
     payload: String,
+    files: Option<String>,
     status: String,
     error: Option<String>,
     output: Option<String>,
@@ -822,7 +876,7 @@ struct StepRow {
 fn load_run(store: &Store, id: &str) -> Result<Option<RunRow>> {
     store.with_immediate(|tx| {
         tx.query_row(
-            "SELECT r.id, r.workflow_id, r.number, r.from_node_id, r.source, r.graph_json, COALESCE(r.payload, ''), r.status, r.error, r.output, COALESCE(r.exec, 'graph'), r.started_at, r.ended_at, w.title
+            "SELECT r.id, r.workflow_id, r.number, r.from_node_id, r.source, r.graph_json, COALESCE(r.payload, ''), r.status, r.error, r.output, COALESCE(r.exec, 'graph'), r.started_at, r.ended_at, w.title, r.attachments
              FROM workflow_runs r JOIN workflows w ON w.id = r.workflow_id WHERE r.id = ?1",
             [id],
             |r| {
@@ -841,6 +895,7 @@ fn load_run(store: &Store, id: &str) -> Result<Option<RunRow>> {
                     started: r.get(11)?,
                     ended: r.get(12)?,
                     title: r.get(13)?,
+                    files: r.get(14)?,
                 })
             },
         )
@@ -987,10 +1042,10 @@ pub fn runs_page(
     let take = usize::try_from(limit).unwrap_or(20);
     store.with_immediate(|tx| {
         let rows = if let (Some(at), Some(id)) = (before_at, before_id) {
-            let mut st = tx.prepare("SELECT id, number, source, status, started_at, ended_at, error FROM workflow_runs WHERE workflow_id = ?1 AND (started_at, id) < (?2, ?3) ORDER BY started_at DESC, id DESC LIMIT ?4")?;
+            let mut st = tx.prepare("SELECT id, number, source, status, started_at, ended_at, error, COALESCE(payload, ''), attachments FROM workflow_runs WHERE workflow_id = ?1 AND (started_at, id) < (?2, ?3) ORDER BY started_at DESC, id DESC LIMIT ?4")?;
             st.query_map(params![workflow, at, id, limit + 1], run_summary)?.collect::<Result<Vec<_>, _>>()?
         } else {
-            let mut st = tx.prepare("SELECT id, number, source, status, started_at, ended_at, error FROM workflow_runs WHERE workflow_id = ?1 ORDER BY started_at DESC, id DESC LIMIT ?2")?;
+            let mut st = tx.prepare("SELECT id, number, source, status, started_at, ended_at, error, COALESCE(payload, ''), attachments FROM workflow_runs WHERE workflow_id = ?1 ORDER BY started_at DESC, id DESC LIMIT ?2")?;
             st.query_map(params![workflow, limit + 1], run_summary)?.collect::<Result<Vec<_>, _>>()?
         };
         let has_more = rows.len() > take;
@@ -1000,7 +1055,7 @@ pub fn runs_page(
 
 fn run_summary(r: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
     Ok(
-        json!({"id": r.get::<_, String>(0)?, "number": r.get::<_, i64>(1)?, "source": r.get::<_, String>(2)?, "status": r.get::<_, String>(3)?, "startedAt": r.get::<_, i64>(4)?, "endedAt": r.get::<_, Option<i64>>(5)?, "error": r.get::<_, Option<String>>(6)?}),
+        json!({"id": r.get::<_, String>(0)?, "number": r.get::<_, i64>(1)?, "source": r.get::<_, String>(2)?, "status": r.get::<_, String>(3)?, "startedAt": r.get::<_, i64>(4)?, "endedAt": r.get::<_, Option<i64>>(5)?, "error": r.get::<_, Option<String>>(6)?, "prompt": prompt_json(&r.get::<_, String>(7)?, r.get::<_, Option<String>>(8)?.as_deref())}),
     )
 }
 
@@ -1462,6 +1517,23 @@ mod tests {
         assert_eq!(outcome(false, &steps), (RunStatus::Failed, Some("boom".into())));
         let steps = [row("1", "a", StepStatus::Failed, Some("boom"))];
         assert_eq!(outcome(true, &steps), (RunStatus::Stopped, Some("boom".into())));
+    }
+
+    #[test]
+    fn only_a_run_through_a_prompted_trigger_asks_for_a_prompt() {
+        let graph: Graph = serde_json::from_value(json!({
+            "nodes": [
+                {"id": "p", "kind": "trigger", "at": {"x": 0, "y": 0}, "fields": {"trigger": "manualWithPrompt"}},
+                {"id": "m", "kind": "trigger", "at": {"x": 0, "y": 0}, "fields": {"trigger": "manual"}},
+                {"id": "a", "kind": "approval", "at": {"x": 0, "y": 0}, "fields": {}}
+            ],
+            "edges": [{"id": "p>a", "from": "p", "to": "a", "type": "text"}]
+        }))
+        .unwrap();
+        assert!(wants_prompt(&graph, None), "a whole run starts from every trigger");
+        assert!(wants_prompt(&graph, Some("p")));
+        assert!(!wants_prompt(&graph, Some("m")), "a plain manual trigger runs as before");
+        assert!(!wants_prompt(&graph, Some("a")), "a run from a step reuses what came before it");
     }
 
     #[test]
