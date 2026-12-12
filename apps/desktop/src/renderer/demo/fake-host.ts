@@ -368,6 +368,8 @@ export class FakeHost {
         return { routines: [], runs: [] }
       case 'agentGear':
         return { skills: [], connectors: [], rules: [], plugins: [] }
+      case 'agentExtensions':
+        return { items: [] }
       case 'credentialLogins':
       case 'composioToolkits':
         return { items: [] }

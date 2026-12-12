@@ -139,6 +139,13 @@ reads as **Typing…** (`activity()` in `agent/bot/tool_entry.rs`). The activity
 animated orb, a short status and elapsed time, in a pill no wider than an agent bubble whose status
 truncates to one line. Replies arrive as complete messages.
 
+**Message times** (Settings › Chat; each device's own choice, Always by default): each user and agent message shows
+its `createdAt` at its foot, on the side across the column from it (an agent's bottom right, the user's bottom left),
+in the caption type role and tertiary ink: the locale's short time today, the short month and day before it
+(`relativeTime.message`). **On hover** shows it only while the pointer is over the message. This is the desktop app;
+the phone apps don't show message times. The terminal UI has no setting: its message headers always end in the time,
+dim and right-aligned.
+
 **Show thinking details** (Settings › Chat; each device's own choice, off by default) decides whether the pill
 unfolds; off, it stays a plain status line. On, the pill ends in a chevron, and a tap (click) unfolds the running
 turn's steps inside it:

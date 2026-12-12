@@ -2,10 +2,10 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { draftOf, type Bot, type BotDraft } from '@shared/models'
 import { isTold } from '@shared/threads'
-import { agentOf, groupLine, startedByLine, isLive, phaseWords, readOnlyReason, workStatusWord, type WorkTask } from '@shared/work'
+import { agentOf, groupLine, workingBots, startedByLine, isLive, phaseWords, readOnlyReason, workStatusWord, type WorkTask } from '@shared/work'
 import { isPlan } from '@shared/plans'
 import { AgentIcon } from '../../components/AgentIcon'
-import { BotAvatar } from '../../components/Avatar'
+import { AvatarStack } from '../../components/Avatar'
 import { IconButton, Spinner } from '../../components/Controls'
 import { Sheet } from '../../components/Overlay'
 import { HStack, Spacer, VStack } from '../../components/Stack'
@@ -226,7 +226,7 @@ export function ThreadChat({ bot, task, openChat }: { bot: Bot; task: WorkTask; 
           {bar.title ? createPortal(<>
             <div className="title-pill" title={task.title}>
               <HStack as="span" gap={7} className="thread-title">
-                {bot.plain ? <AgentIcon registry={store.agentRegistry(agent)} size={18} /> : <BotAvatar bot={bot} size={22} animated={false} />}
+                {bot.plain ? <AgentIcon registry={store.agentRegistry(agent)} size={18} /> : <AvatarStack bots={workingBots(task, bot, store.bots)} size={22} />}
                 <Text size="body" weight="medium" tone="text" truncate>{task.title}</Text>
               </HStack>
             </div>

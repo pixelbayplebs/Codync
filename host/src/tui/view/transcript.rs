@@ -178,6 +178,16 @@ pub(super) fn shared_entry_lines(app: &App, b: &Bot, e: &Entry, width: usize) ->
     out.lines
 }
 
+/// A message's header with its time dim at the right edge (the apps' time across the column from the message).
+fn timed(mut head: Vec<Span<'static>>, at: i64, width: usize) -> Line<'static> {
+    let stamp = format!("{} ", clock(at));
+    let used: usize = head.iter().map(|s| w(&s.content)).sum();
+    let gap = width.saturating_sub(used + w(&stamp)).max(1);
+    head.push(Span::raw(" ".repeat(gap)));
+    head.push(Span::styled(stamp, theme().dim));
+    Line::from(head)
+}
+
 /// One chat entry.
 fn entry_lines(out: &mut Built, app: &App, b: &Bot, e: &Entry, info: &HashMap<i64, TurnInfo>, width: usize) {
     let t = theme();
@@ -187,14 +197,11 @@ fn entry_lines(out: &mut Built, app: &App, b: &Bot, e: &Entry, info: &HashMap<i6
         Kind::User => {
             gap(out);
             let from = out.lines.len();
-            let mut head = vec![
-                Span::styled(" you", t.secondary.add_modifier(Modifier::BOLD)),
-                Span::styled(format!(" {}", clock(e.created_at)), t.dim),
-            ];
+            let mut head = vec![Span::styled(" you", t.secondary.add_modifier(Modifier::BOLD))];
             if e.data["status"] == "cancelled" {
                 head.push(Span::styled(" · not sent", t.red));
             }
-            out.lines.push(Line::from(head));
+            out.lines.push(timed(head, e.created_at, width));
             out.lines.extend(quote_line(e, width));
             let mut body = if e.text().is_empty() {
                 vec![]
@@ -227,10 +234,7 @@ fn entry_lines(out: &mut Built, app: &App, b: &Bot, e: &Entry, info: &HashMap<i6
                 Some(a) => (a.name.clone(), a.color.as_str()),
                 None => ("A deleted bot".to_owned(), "gray"),
             };
-            out.lines.push(Line::from(vec![
-                Span::styled(format!(" {name}"), name_style(color)),
-                Span::styled(format!(" {}", clock(e.created_at)), t.dim),
-            ]));
+            out.lines.push(timed(vec![Span::styled(format!(" {name}"), name_style(color))], e.created_at, width));
             // What a thread shares through the chat (a file, a voice note, an artifact) says where it comes from.
             if let Some(from) = background_line(e) {
                 out.lines

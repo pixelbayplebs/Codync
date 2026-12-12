@@ -22,6 +22,7 @@ import { localEntryId } from '@shared/threads'
 import { pendingCards, type ThreadModel, type ThreadSetup } from '@shared/work'
 import { normalizePlanText, type PlanText } from '@shared/plans'
 import type { Login } from '@shared/fallbacks'
+import type { AgentExtension } from '../views/marketplace/installed-extensions'
 import type { HostClient } from '../client/host-client'
 import { readSharedFile } from '../../shared/files.ts'
 import { errorText } from '../lib/error-text'
@@ -903,6 +904,13 @@ export class BotStore extends BotSync {
     if (!client) throw new Error("Couldn't load what this agent brings.")
     const value = await client.call<{ skills?: AgentGearItem[]; connectors?: AgentGearItem[]; rules?: AgentGearItem[]; plugins?: AgentGearItem[] }>('agentGear', { backend })
     return { skills: value.skills ?? [], connectors: value.connectors ?? [], rules: value.rules ?? [], plugins: value.plugins ?? [] }
+  }
+
+  /** Every skill and MCP server Claude Code and Codex can use on this computer, read from their files. */
+  async agentExtensions(): Promise<AgentExtension[]> {
+    const client = this.client
+    if (!client) throw new Error("Couldn't load what the agents can use.")
+    return (await client.call<{ items?: AgentExtension[] }>('agentExtensions', {})).items ?? []
   }
 
   private mcpCache = new Map<string, AgentMcp>()

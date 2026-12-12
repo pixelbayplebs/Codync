@@ -109,6 +109,7 @@ host answers and sends it once the host is up.
 | `phone_connected` | host | A paired phone connects, at most once per phone per UTC day | `platform`, `route` (`direct`/`relay`: how that first connection of the day came in) |
 | `channel_handshake_failed` | host | A phone's or desktop app's encrypted channel `hello` got no `welcome`, at most once per device and reason per UTC day | `reason` (`unsupported_version`: an app from before the X-Wing handshake (2.58.1); `malformed`; `bad_signature`), `platform` |
 | `channel_version_refused` | host `track` (desktop), iOS, Android | A computer refused this app's encrypted channel for a version, so the app shows an update notice | `needs` (`host`: the computer is from before the X-Wing handshake; `app`: this app is below the computer's `minApp`) |
+| `desktop_event_backlog` | host `track` (desktop) | The chat window's events stream found 200 or more events waiting in one go (a window back from the background used to freeze applying them one render each) | `size` (`200+`/`500+`/`2000+`) |
 | `push_trimmed` | host | A notification's sealed text was over its size budget (APNs/FCM 4 KiB with the X-Wing ciphertext), so part was left out | `cut` (`faces`, or `body` when it was still too long without them) |
 | `notifications_answered` | iOS, Android | The system notification prompt was answered | `granted`, `source` (`settings`/`widgets`/`automatic`) |
 | `notification_opened` | iOS, Android | A Codync notification was tapped | `kind` (`done`/`needs_input`/`failed`) |
@@ -284,6 +285,7 @@ host answers and sends it once the host is up.
 | `connector_connect_tapped` | host `track` (desktop, TUI), iOS, Android | Connect pressed on a connector's page | `from`, `step` (`setup`: showed where it runs and its keys; `install`; `sign_in`: an installed one waiting for its sign-in) |
 | `connector_connect_finished` | host `track` (desktop, TUI), iOS, Android | A Connect ended | `from`, `outcome` (`connected`, `cancelled`: the sign-in was cancelled, `failed`), `error` when failed (`install`, `sign_in`, `verify`, `other`). Never the connector, its inputs or the error's message. The TUI reports only its Extensions form (`from: extensions`), and only the install step: `connected` once `installConnector` answers, `failed` with `install` |
 | `connectors_imported` | host | `importConnectors` | `count` |
+| `agent_extensions_listed` | host | `agentExtensions` (Extensions › Installed read what Claude Code and Codex can use) | `skills`, `connectors`, `off` (counts) |
 | `connector_removed` | host | `removeConnector` | — |
 | `connector_updated` | host | `updateConnector`, whether or not the edit was saved; a remote edit can remain saved when verification reports `failed` / `wont_start` | `outcome` (`ready`: verification passed, including a retry of unchanged remote settings; `saved`: name or description only; `failed`); on failure `error` (`invalid`, `refused`, `wont_start`, `conflict`, `other`). Never the connector, its fields, values or the error's message |
 | `connector_signin_started` | host | `connectorSignIn` | — |

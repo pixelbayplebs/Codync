@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { effortLevel, effortSelection, type ModelOption } from './agent-models.ts'
+import { effortLevel, effortSelection, modelMatches, type ModelOption } from './agent-models.ts'
 
 const levels = (ids: string[]) => ids.map((id) => ({ id, name: id.toUpperCase() }))
 
@@ -17,4 +17,13 @@ test('picking the agent’s own effort removes the override', () => {
   assert.equal(effortSelection(effort, 'low'), 'low')
   assert.equal(effortSelection(effort, 'medium'), undefined)
   assert.equal(effortSelection({ ...effort, default: 'max' }, 'medium'), 'medium')
+})
+
+test("the model picker's search finds a model by its name, its id or its provider, in any case", () => {
+  const sonnet = { id: 'anthropic/claude-sonnet-4-5', label: 'Sonnet 4.5' }
+  assert.ok(modelMatches(sonnet, ''), 'nothing typed lists every model')
+  assert.ok(modelMatches(sonnet, '  sonnet '), 'by name, typed with spaces around')
+  assert.ok(modelMatches(sonnet, 'CLAUDE-SONNET'), 'by id, in another case')
+  assert.ok(modelMatches(sonnet, 'Anthropic'), 'by provider')
+  assert.ok(!modelMatches(sonnet, 'gpt'), 'another model')
 })

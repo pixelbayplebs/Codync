@@ -9,7 +9,7 @@ import { useTr } from '../../lib/use-language'
 import { useStore } from '../../store/context'
 import { OpenExtensions } from '../NavRail'
 import { EffortTrack } from './EffortTrack'
-import { effortLevel, effortSelection, type ModelOption } from '@shared/agent-models'
+import { effortLevel, effortSelection, modelMatches, type ModelOption } from '@shared/agent-models'
 import type { ModelPick } from '@shared/models'
 import { CompactionMenu, CustomSizeDialog, compactionShown, type Compaction } from './CompactionMenu'
 import { modelChoices, type AgentModelsState } from './agent-models'
@@ -94,7 +94,7 @@ export function ModelPicker({ backend, model, models, set, fast, seats, modes, r
     setQuery('')
   }
   const typed = query.trim()
-  const found = options.filter((o) => o.label.toLowerCase().includes(typed.toLowerCase()))
+  const found = options.filter((o) => modelMatches(o, typed))
   // An agent that lists no models of its own runs one named by its ID: what is typed is offered as one.
   const listed = (models.catalog?.models.length ?? 0) > 0
   const custom = typed && !options.some((o) => o.id === typed || o.label === typed) ? typed : null
@@ -112,7 +112,12 @@ export function ModelPicker({ backend, model, models, set, fast, seats, modes, r
   const running = [modelName, effortName].filter(Boolean).join(' · ')
   // The chip names a login beside the agent's default one too: what runs is that login's.
   const chipText = [onSeat?.login, running].filter(Boolean).join(' · ')
-  const toggle = () => (open ? close() : setOpen(true))
+  // Every opening starts with an empty search.
+  const toggle = () => {
+    if (open) return close()
+    setQuery('')
+    setOpen(true)
+  }
   return (
     <>
       {trigger === 'chip' ? (

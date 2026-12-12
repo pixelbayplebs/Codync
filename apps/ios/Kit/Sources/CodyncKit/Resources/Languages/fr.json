@@ -2965,5 +2965,13 @@
   "Sign in to see this login's connectors": "Connectez-vous pour voir les connecteurs de cette connexion",
   "Couldn't load this login's connectors.": "Impossible de charger les connecteurs de cette connexion.",
   "Needs authentication": "Authentification requise",
-  "Failed to connect": "Échec de connexion"
+  "Failed to connect": "Échec de connexion",
+  "Message times": "Heure des messages",
+  "On hover": "Au survol",
+  "All sources": "Toutes les sources",
+  "Skills & MCP servers": "Skills et serveurs MCP",
+  "Plugin: {name}": "Plugin : {name}",
+  "Project: {path}": "Projet : {path}",
+  "Status unknown": "État inconnu",
+  "Couldn't load what the agents can use.": "Impossible de charger ce que les agents peuvent utiliser."
 }

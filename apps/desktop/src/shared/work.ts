@@ -269,6 +269,14 @@ export const groupLine = (task: WorkTask, tr: Translate): string | null =>
 export const agentOf = (task: WorkTask, bot: { backend: string; plain?: boolean }) =>
   task.runsOn ?? task.agent ?? (bot.plain ? null : bot.backend)
 
+/** The bots working in a task's thread, for its faces: its own bot, then the bot that asked for it (one this computer
+ * lists). None for the box of threads without a bot, which shows its agent instead. */
+export function workingBots<B extends { id: string; plain?: boolean }>(task: WorkTask, bot: B, bots: ReadonlyMap<string, B>): B[] {
+  if (bot.plain) return []
+  const asker = task.source?.kind === 'request' && task.source.id && task.source.id !== bot.id ? bots.get(task.source.id) : undefined
+  return asker ? [bot, asker] : [bot]
+}
+
 export type ThreadPlace = 'here' | 'worktree'
 
 /** What a thread the user starts changes from its bot's setup, for its own task (`startThread`'s `setup`): the folder

@@ -2965,5 +2965,13 @@
   "Sign in to see this login's connectors": "Войдите, чтобы увидеть коннекторы этого входа",
   "Couldn't load this login's connectors.": "Не удалось загрузить коннекторы этого входа.",
   "Needs authentication": "Требуется аутентификация",
-  "Failed to connect": "Не удалось подключиться"
+  "Failed to connect": "Не удалось подключиться",
+  "Message times": "Время сообщений",
+  "On hover": "При наведении",
+  "All sources": "Все источники",
+  "Skills & MCP servers": "Навыки и MCP-серверы",
+  "Plugin: {name}": "Плагин: {name}",
+  "Project: {path}": "Проект: {path}",
+  "Status unknown": "Статус неизвестен",
+  "Couldn't load what the agents can use.": "Не удалось загрузить то, что могут использовать агенты."
 }
