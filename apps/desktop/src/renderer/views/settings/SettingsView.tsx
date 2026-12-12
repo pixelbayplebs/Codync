@@ -132,6 +132,7 @@ function GeneralSettings() {
   const [agentLogos, setAgentLogos] = usePref(prefs.agentLogos)
   const [agentPortrait, setAgentPortrait] = usePref(prefs.agentPortrait)
   const [thinkingDetails, setThinkingDetails] = usePref(prefs.thinkingDetails)
+  const [messageTimes, setMessageTimes] = usePref(prefs.messageTimes)
   const [voiceTap, setVoiceTap] = usePref(prefs.voiceShortcutTap)
   const [showInDock, setShowInDock] = useState(true)
   useEffect(() => void window.codync.app.showInDock().then(setShowInDock), [])
@@ -219,6 +220,13 @@ function GeneralSettings() {
         <Switch on={thinkingDetails} onChange={setThinkingDetails}>
           Show thinking details
         </Switch>
+        <ValueRow label="Message times">
+          <ChoicePicker
+            selection={messageTimes}
+            options={[{ id: 'always', label: 'Always' }, { id: 'hover', label: 'On hover' }]}
+            onChange={setMessageTimes}
+          />
+        </ValueRow>
       </CardSection>
       <CardSection title="System">
         {window.codync.platform === 'darwin' ? <Switch on={showInDock} onChange={(on) => void window.codync.app.setShowInDock(on).then(setShowInDock)}>Show in Dock</Switch> : null}

@@ -165,6 +165,8 @@ export type AnalyticsEvent =
   | { event: 'desktop_notification_opened'; kind: AlertAnalyticsKind }
   /** A computer turned the encrypted channel's handshake down for a version (remote-relay.md §6.2): which side must update. */
   | { event: 'channel_version_refused'; needs: 'host' | 'app' }
+  /** The events stream found 200 or more events waiting at once (a window that came back froze on these before). */
+  | { event: 'desktop_event_backlog'; size: '200+' | '500+' | '2000+' }
 
 /** `track`'s body: the event with its properties, from the desktop app. */
 export const trackBody = (event: AnalyticsEvent) => ({ ...event, app: 'desktop' as const })

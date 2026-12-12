@@ -44,6 +44,39 @@ pub(super) fn list(backend: &str, home: &Path) -> Vec<Named> {
     out
 }
 
+/// The plugins `backend` installed for the user (`claude`, `codex`), each with whether its settings turn it on.
+pub(super) fn installed(backend: &str, home: &Path) -> Vec<(String, bool)> {
+    match backend {
+        "claude" => {
+            let off = disabled_claude(home);
+            let Some(text) = read_limited(&home.join(".claude/plugins/installed_plugins.json"), MCP_BYTES) else {
+                return Vec::new();
+            };
+            let Ok(value) = serde_json::from_str::<Value>(&text) else { return Vec::new() };
+            let plugins = value.get("plugins").and_then(Value::as_object).into_iter().flatten();
+            plugins
+                .filter(|(_, entry)| chosen_install(entry, true).is_some())
+                .map(|(key, _)| (key.split('@').next().unwrap_or(key).to_owned(), !off.contains(key)))
+                .take(MAX_ITEMS)
+                .collect()
+        }
+        "codex" => {
+            let Some(text) = read_limited(&home.join(".codex/config.toml"), MCP_BYTES) else { return Vec::new() };
+            let Ok(doc) = text.parse::<DocumentMut>() else { return Vec::new() };
+            let Some(plugins) = doc.get("plugins").and_then(Item::as_table_like) else { return Vec::new() };
+            plugins
+                .iter()
+                .filter_map(|(key, plugin)| {
+                    let (name, _) = key.split_once('@')?;
+                    Some((name.to_owned(), plugin.get("enabled").and_then(Item::as_bool) != Some(false)))
+                })
+                .take(MAX_ITEMS)
+                .collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
 fn indexes(backend: &str) -> &'static [&'static str] {
     match backend {
         "cursor" => &[".cursor/plugins/installed_plugins.json"],

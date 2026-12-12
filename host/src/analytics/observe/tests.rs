@@ -684,3 +684,16 @@ fn a_new_session_names_where_it_was_started_with_a_fixed_word() {
     assert_eq!(via(json!({"botId": "b1"})), "menu", "a client from before `/new`");
     assert_eq!(via(json!({"botId": "b1", "via": "something else"})), "menu", "never the value as sent");
 }
+
+#[test]
+fn listing_what_the_agents_can_use_reports_counts_never_names() {
+    let (event, p) = observe(&Caller::Local, "agentExtensions", &json!({})).expect("tracked");
+    assert_eq!(event, Event::AgentExtensionsListed);
+    let answer = json!({"items": [
+        {"kind": "skill", "name": "review", "enabled": true},
+        {"kind": "connector", "name": "github", "enabled": true},
+        {"kind": "connector", "name": "db", "enabled": false},
+    ]});
+    let p = Value::Object(answered(event, p, &answer).expect("reported"));
+    assert_eq!(p, json!({"client": "local", "skills": 1, "connectors": 2, "off": 1}));
+}

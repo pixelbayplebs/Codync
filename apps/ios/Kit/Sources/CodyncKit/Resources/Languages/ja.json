@@ -2961,5 +2961,13 @@
   "Sign in to see this login's connectors": "サインインすると、このログインのコネクタが表示されます",
   "Couldn't load this login's connectors.": "このログインのコネクタを読み込めませんでした。",
   "Needs authentication": "認証が必要",
-  "Failed to connect": "接続に失敗"
+  "Failed to connect": "接続に失敗",
+  "Message times": "メッセージの時刻",
+  "On hover": "ポインタを重ねたとき",
+  "All sources": "すべてのソース",
+  "Skills & MCP servers": "スキルと MCP サーバー",
+  "Plugin: {name}": "プラグイン: {name}",
+  "Project: {path}": "プロジェクト: {path}",
+  "Status unknown": "状態不明",
+  "Couldn't load what the agents can use.": "エージェントが使えるものを読み込めませんでした。"
 }

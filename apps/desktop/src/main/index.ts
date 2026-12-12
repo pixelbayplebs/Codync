@@ -108,7 +108,7 @@ function openChat() {
     show: false,
     backgroundColor: background(),
     titleBarStyle: isMac ? 'hidden' : 'default',
-    webPreferences: webPreferences(join(__dirname, '../preload/index.js')),
+    webPreferences: webPreferences(join(__dirname, '../preload/index.js'), 'live'),
   })
   // CODYNC_SHOW_INACTIVE: development and UI checks open the window without taking focus.
   chat.on('ready-to-show', () => chat && present(chat, Boolean(process.env.CODYNC_SHOW_INACTIVE)))
