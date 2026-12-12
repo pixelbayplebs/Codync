@@ -96,6 +96,8 @@ export interface RunSummary {
   startedAt: number
   endedAt?: number | null
   error?: string | null
+  /** What a prompted run started from (`manualWithPrompt`); absent for every other run. */
+  prompt?: { text: string; attachments: { id: string; name: string; size?: number }[] } | null
 }
 
 export interface WorkflowStep {
@@ -201,7 +203,7 @@ export function splitJoinedInputs(text: string): { label: string; body: string }
 export function nodeTitle(node: Node, botName?: (id: string) => string | undefined) {
   switch (node.kind) {
     case 'trigger':
-      return node.fields.trigger === 'schedule' ? 'Schedule' : node.fields.trigger === 'webhook' ? 'Webhook' : 'Manual'
+      return { schedule: 'Schedule', webhook: 'Webhook', manualWithPrompt: 'Manual with prompt' }[fieldString(node.fields, 'trigger')] ?? 'Manual'
     case 'prompt':
       return firstLine(fieldString(node.fields, 'text')) || 'Prompt'
     case 'agent': {

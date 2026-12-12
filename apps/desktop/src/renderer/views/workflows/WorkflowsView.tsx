@@ -17,6 +17,8 @@ import { isWorkflowPinned, pinWorkflow } from './pins'
 import { GraphSaver, type FlushResult } from './save'
 import { WorkflowCanvas } from './WorkflowCanvas'
 import { WorkflowHud } from './WorkflowHud'
+import { RunPromptSheet } from './RunPromptSheet'
+import { RunSheet, type RunPrompt } from './run-prompt'
 import { WorkflowChat } from './WorkflowChat'
 import { ChatSidePanel, useSidePanelWidth } from '../chat/ChatSidePanel'
 import type { BotRef } from '../../lib/bot-ref'
@@ -306,16 +308,25 @@ export function WorkflowsView({ focus, onFocused, shown: lastShown, onShown, ros
     }
   }
 
+  // A prompted run's sheet throws its refusal back to its box (the words stay); a plain run shows it as a notice.
+  const startRun = async (fromNodeId?: string, prompt?: RunPrompt) => {
+    if (!selected) return
+    const { run: started } = await startWorkflowRun(await store.ready(), selected, crypto.randomUUID(), fromNodeId, prompt)
+    runIdRef.current = started.id
+    followRef.current = true
+    setViewed(null)
+    setLiveRun(started)
+    setRuns((current) => upsertRun(current, started))
+    sync(selected, dirtyRef.current)
+  }
+  const startRunRef = useRef(startRun)
+  startRunRef.current = startRun
+  const [runSheet] = useState(() => new RunSheet((fromNodeId, prompt) => startRunRef.current(fromNodeId, prompt)))
+
   const run = async (fromNodeId?: string) => {
     if (!selected || await settle() !== 'ok') return
     try {
-      const { run: started } = await startWorkflowRun(await store.ready(), selected, crypto.randomUUID(), fromNodeId)
-      runIdRef.current = started.id
-      followRef.current = true
-      setViewed(null)
-      setLiveRun(started)
-      setRuns((current) => upsertRun(current, started))
-      sync(selected, dirtyRef.current)
+      await runSheet.run(graphRef.current, fromNodeId)
     } catch (error) {
       if (!store.reportWorkflowFailure(error)) setNotice(error instanceof Error ? error.message : String(error))
     }
@@ -423,6 +434,7 @@ export function WorkflowsView({ focus, onFocused, shown: lastShown, onShown, ros
           ))}
         </div>
       ) : null}
+      {selected ? <RunPromptSheet model={runSheet} workflowId={selected} title={summary?.title ?? ''} /> : null}
       <Dialog open={renaming} title="Rename" actions={[{ title: 'Rename', action: () => void rename() }]} onClose={() => setRenaming(false)}>
         <input className="workflow-input" data-autofocus aria-label={tr('Name')} value={name} onChange={(event) => setName(event.target.value)} />
       </Dialog>

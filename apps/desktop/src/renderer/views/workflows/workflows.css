@@ -738,3 +738,15 @@
   .workflow-empty,
   .workflow-banner { animation: none; }
 }
+
+/* A past prompted run's words and files, under the bar. */
+.workflow-run-prompt {
+  align-items: flex-start;
+  flex-direction: column;
+}
+
+.workflow-run-prompt-file {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--field);
+}

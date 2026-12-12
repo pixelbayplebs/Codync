@@ -1,5 +1,6 @@
 //! The lock around a sweep and a person's action, and the methods the API calls.
 
+use super::limits::{MAX_INPUT, MAX_PROMPT_FILES};
 use super::model::{Graph, StepStatus};
 use super::outline::{self, EditMode};
 use super::run;
@@ -8,13 +9,15 @@ use super::{agent, hooks, schedule};
 use crate::LockExt;
 use crate::hub::Hub;
 use crate::store::now_ms;
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use rusqlite::{OptionalExtension, params};
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tokio::sync::watch;
+
+const BAD_ATTACHMENTS: &str = "A prompt's attachments are upload ids";
 
 pub struct Workflows {
     gate: Mutex<()>,
@@ -487,12 +490,90 @@ pub fn restore(workflows: &Workflows, hub: &Hub, id: &str, version: &str) -> Res
     }
 }
 
-/// Starts a run by hand (the app, a tool, a team).
-pub fn start_run(hub: &Hub, id: &str, request: &str, from: Option<&str>, input: &str) -> Result<Value> {
-    // `run::start` takes the gate itself and drops it before a script replay.
-    let detail = run::start(hub, id, request, from, super::model::RunSource::Manual, input, None)?;
+/// Starts a run by hand (the app, a tool, a team). `prompt` (`{text, attachments: [upload id]}`) is what a person
+/// wrote in the run sheet of a prompted trigger: its text becomes the trigger's output, its files the run's.
+pub fn start_run(
+    hub: &Hub,
+    id: &str,
+    request: &str,
+    from: Option<&str>,
+    input: &str,
+    prompt: Option<&Value>,
+) -> Result<Value> {
+    let started = (|| {
+        let (text, files) = match prompt {
+            Some(prompt) => (prompt["text"].as_str().unwrap_or_default().trim(), prompt_files(hub, id, prompt)?),
+            None => (input, Vec::new()),
+        };
+        if text.chars().count() > MAX_INPUT {
+            bail!("This prompt is too long");
+        }
+        // `run::start` takes the gate itself and drops it before a script replay.
+        let detail = run::start(
+            hub,
+            id,
+            request,
+            from,
+            super::model::RunSource::Manual,
+            run::RunInput { text, files: &files },
+            None,
+        )?;
+        Ok((detail, files.len()))
+    })();
+    report_prompt(hub, prompt.is_some(), &started);
+    let (detail, _) = started?;
     emit_run(hub, id, detail["run"]["id"].as_str().unwrap_or(""));
     Ok(detail)
+}
+
+/// Where the files a person attaches to a prompted run wait: the workflow's own folder.
+pub fn uploads_root(hub: &Hub, id: &str) -> Result<std::path::PathBuf> {
+    // Only a workflow this computer has names a folder (the id is the client's).
+    if !store::exists(&hub.store, id)? {
+        bail!("This workflow was deleted");
+    }
+    Ok(crate::agent::workspace::workflow_path(id).join("uploads"))
+}
+
+/// A prompt's files: upload ids of files in this workflow's folder, no more than [`MAX_PROMPT_FILES`].
+fn prompt_files(hub: &Hub, id: &str, prompt: &Value) -> Result<Vec<Value>> {
+    // A client's malformed list is refused, never run as "no files".
+    let ids: Vec<&str> = match &prompt["attachments"] {
+        Value::Null => Vec::new(),
+        Value::Array(list) => list.iter().map(Value::as_str).collect::<Option<_>>().context(BAD_ATTACHMENTS)?,
+        _ => bail!(BAD_ATTACHMENTS),
+    };
+    if ids.len() > MAX_PROMPT_FILES {
+        bail!("A prompt takes at most {MAX_PROMPT_FILES} files");
+    }
+    crate::chat::uploads::resolve_all(&uploads_root(hub, id)?, &ids)
+        .map_err(|_| anyhow::anyhow!("A file in this prompt isn't on this computer"))
+}
+
+/// `workflow_prompt_run`: a run started from the run sheet, or refused there; never its text or files.
+fn report_prompt(hub: &Hub, prompted: bool, started: &Result<(Value, usize)>) {
+    let error = started.as_ref().err().map(|e| match e.to_string() {
+        m if m.starts_with("Write a prompt") => "no_prompt",
+        m if m.starts_with("A prompt takes at most") => "too_many_files",
+        m if m.contains("isn't on this computer") => "missing_file",
+        m if m.contains("too long") => "too_long",
+        m if m.contains("are upload ids") => "bad_attachments",
+        m if m.contains("already in progress") => "busy",
+        _ => "other",
+    });
+    // A plain manual run is not this feature's, unless it was refused for want of a prompt.
+    if !prompted && error != Some("no_prompt") {
+        return;
+    }
+    let mut props = serde_json::Map::new();
+    props.insert("outcome".into(), (if error.is_some() { "refused" } else { "started" }).into());
+    if let Ok((_, files)) = started {
+        props.insert("files".into(), (*files).into());
+    }
+    if let Some(error) = error {
+        props.insert("error".into(), error.into());
+    }
+    crate::analytics::capture(hub, crate::analytics::Event::WorkflowPromptRun, props);
 }
 
 pub fn clear_bot(hub: &Hub, bot: &str) {

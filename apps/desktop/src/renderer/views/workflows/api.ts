@@ -1,6 +1,8 @@
 // Host workflow methods. The host owns the graph; these are the intents.
 
 import type { HostClient } from '../../client/host-client'
+import type { OutgoingFile } from '../../store/outgoing-files'
+import type { RunPrompt } from './run-prompt.ts'
 import type { Graph, RunDetail, RunSummary, WorkflowDetail, WorkflowStep, WorkflowSummary, WorkflowVersion } from './workflow.ts'
 
 export const listWorkflows = (client: HostClient) => client.call<{ workflows: WorkflowSummary[] }>('workflows')
@@ -33,8 +35,19 @@ export const workflowVersion = (client: HostClient, id: string, versionId: strin
 export const restoreWorkflowVersion = (client: HostClient, id: string, versionId: string) =>
   client.call<{ workflow: WorkflowDetail }>('restoreWorkflowVersion', { id, versionId })
 
-export const startWorkflowRun = (client: HostClient, id: string, requestId: string, fromNodeId?: string) =>
-  client.call<{ run: RunDetail }>('startWorkflowRun', fromNodeId ? { id, requestId, fromNodeId } : { id, requestId })
+export const startWorkflowRun = (client: HostClient, id: string, requestId: string, fromNodeId?: string, prompt?: RunPrompt) =>
+  client.call<{ run: RunDetail }>('startWorkflowRun', { id, requestId, ...(fromNodeId ? { fromNodeId } : {}), ...(prompt ? { prompt } : {}) })
+
+/** A prompt's files, into the workflow's own folder on the computer; their upload ids. */
+export async function uploadRunFiles(client: HostClient, workflowId: string, files: OutgoingFile[]) {
+  const ids: string[] = []
+  for (const file of files) {
+    const id = crypto.randomUUID()
+    await client.uploadTo({ workflowId }, id, file.name, file.data)
+    ids.push(id)
+  }
+  return ids
+}
 
 export const stopWorkflowRun = (client: HostClient, runId: string) => client.call('stopWorkflowRun', { runId })
 

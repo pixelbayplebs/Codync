@@ -392,16 +392,21 @@ pub(super) async fn call(hub: &Arc<Hub>, caller: &Caller, method: &str, b: Value
         // One chunk of a file for a later `send` (`attachments`); base64 `data` at `offset`.
         "upload" => {
             use base64::Engine as _;
-            // Without a bot: a file a thread without one starts with, in the computer's box of them.
-            let bot = match b["botId"].as_str() {
-                Some(bot) => bot.to_owned(),
-                None => work::plain::owner(hub).await?,
+            let root = if let Some(workflow) = b["workflowId"].as_str() {
+                // A file for a prompted workflow run, in the workflow's own folder.
+                crate::workflows::uploads_root(hub, workflow)?
+            } else {
+                // Without a bot: a file a thread without one starts with, in the computer's box of them.
+                let bot = match b["botId"].as_str() {
+                    Some(bot) => bot.to_owned(),
+                    None => work::plain::owner(hub).await?,
+                };
+                // A file for an archived thread's message: the thread comes back first, as the message brings it.
+                if let Some(task) = b["taskId"].as_str() {
+                    work::archive::bring_back(hub, &bot, task)?;
+                }
+                uploads_root(hub, &bot, b["taskId"].as_str())?
             };
-            // A file for an archived thread's message: the thread comes back first, as the message brings it.
-            if let Some(task) = b["taskId"].as_str() {
-                work::archive::bring_back(hub, &bot, task)?;
-            }
-            let root = uploads_root(hub, &bot, b["taskId"].as_str())?;
             let (id, name) = (str_arg(&b, "uploadId")?.to_owned(), str_arg(&b, "name")?.to_owned());
             let data =
                 base64::engine::general_purpose::STANDARD.decode(str_arg(&b, "data")?).context("invalid data")?;
@@ -415,7 +420,10 @@ pub(super) async fn call(hub: &Arc<Hub>, caller: &Caller, method: &str, b: Value
         // A sent file, back in chunks (chat previews on other devices).
         "readUpload" => {
             use base64::Engine as _;
-            let root = uploads_root(hub, str_arg(&b, "botId")?, b["taskId"].as_str())?;
+            let root = match b["workflowId"].as_str() {
+                Some(workflow) => crate::workflows::uploads_root(hub, workflow)?,
+                None => uploads_root(hub, str_arg(&b, "botId")?, b["taskId"].as_str())?,
+            };
             let id = str_arg(&b, "uploadId")?.to_owned();
             let offset = b["offset"].as_u64().unwrap_or(0);
             let (data, size) =

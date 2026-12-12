@@ -132,8 +132,8 @@ function checkFields(node: Node, bots: (id: string) => BotState): GraphProblem |
 
 function checkTrigger(node: Node): GraphProblem | null {
   const kind = fieldString(node.fields, 'trigger')
-  if (kind !== 'manual' && kind !== 'schedule' && kind !== 'webhook') return problem('field', 'Pick how this workflow starts')
-  if (kind === 'manual' || kind === 'webhook') {
+  if (kind !== 'manual' && kind !== 'manualWithPrompt' && kind !== 'schedule' && kind !== 'webhook') return problem('field', 'Pick how this workflow starts')
+  if (kind !== 'schedule') {
     if (node.schedule) return problem('schedule', 'Only a schedule trigger has a time')
     return null
   }

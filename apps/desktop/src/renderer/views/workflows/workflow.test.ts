@@ -124,3 +124,11 @@ test('a card that grows with its fields ignores a stored height', () => {
   const shape = { ...node('s', 'shape'), size: { width: 120, height: 80 } }
   assert.equal(nodeBox(shape, 200).height, 80)
 })
+
+test('a manual trigger with a prompt is a trigger of its own', () => {
+  const trigger = node('t', 'trigger', { trigger: 'manualWithPrompt' })
+  assert.equal(nodeTitle(trigger), 'Manual with prompt')
+  assert.equal(validate({ nodes: [trigger], edges: [], strokes: [] }), null)
+  const timed = { ...trigger, schedule: { type: 'cron' as const, expression: '0 9 * * *', timeZone: 'UTC' } }
+  assert.equal(validate({ nodes: [timed], edges: [], strokes: [] })?.message, 'Only a schedule trigger has a time')
+})

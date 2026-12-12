@@ -480,6 +480,7 @@ fn open_status(status: &str) -> bool {
 fn step_name(app: &App, node: &Node) -> String {
     match node.kind {
         NodeKind::Trigger => match field_str(&node.fields, "trigger") {
+            Some("manualWithPrompt") => tr("Manual with prompt").into_owned(),
             Some("schedule") => tr("Schedule").into_owned(),
             Some("webhook") => tr("Webhook").into_owned(),
             _ => tr("Manual").into_owned(),
@@ -546,6 +547,9 @@ fn step_summary(app: &App, graph: &Graph, node: &Node, lane: Lane) -> String {
     };
     let body = match node.kind {
         NodeKind::Trigger if field_str(&node.fields, "trigger") == Some("schedule") => next_run(node),
+        NodeKind::Trigger if field_str(&node.fields, "trigger") == Some("manualWithPrompt") => {
+            tr("Manual with prompt").into_owned()
+        }
         NodeKind::Trigger => tr("Manual").into_owned(),
         NodeKind::Agent => first_line(field_str(&node.fields, "task")).unwrap_or_else(|| {
             if bot_name(app, field_str(&node.fields, "botId")).is_some() {
