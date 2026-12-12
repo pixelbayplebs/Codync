@@ -9,13 +9,15 @@ use super::{agent, hooks, schedule};
 use crate::LockExt;
 use crate::hub::Hub;
 use crate::store::now_ms;
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use rusqlite::{OptionalExtension, params};
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tokio::sync::watch;
+
+const BAD_ATTACHMENTS: &str = "A prompt's attachments are upload ids";
 
 pub struct Workflows {
     gate: Mutex<()>,
@@ -535,8 +537,12 @@ pub fn uploads_root(hub: &Hub, id: &str) -> Result<std::path::PathBuf> {
 
 /// A prompt's files: upload ids of files in this workflow's folder, no more than [`MAX_PROMPT_FILES`].
 fn prompt_files(hub: &Hub, id: &str, prompt: &Value) -> Result<Vec<Value>> {
-    let ids: Vec<&str> =
-        prompt["attachments"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+    // A client's malformed list is refused, never run as "no files".
+    let ids: Vec<&str> = match &prompt["attachments"] {
+        Value::Null => Vec::new(),
+        Value::Array(list) => list.iter().map(Value::as_str).collect::<Option<_>>().context(BAD_ATTACHMENTS)?,
+        _ => bail!(BAD_ATTACHMENTS),
+    };
     if ids.len() > MAX_PROMPT_FILES {
         bail!("A prompt takes at most {MAX_PROMPT_FILES} files");
     }
@@ -551,6 +557,7 @@ fn report_prompt(hub: &Hub, prompted: bool, started: &Result<(Value, usize)>) {
         m if m.starts_with("A prompt takes at most") => "too_many_files",
         m if m.contains("isn't on this computer") => "missing_file",
         m if m.contains("too long") => "too_long",
+        m if m.contains("are upload ids") => "bad_attachments",
         m if m.contains("already in progress") => "busy",
         _ => "other",
     });

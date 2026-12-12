@@ -66,14 +66,15 @@ pub fn start(
         if !enabled && source != RunSource::Manual {
             bail!("This workflow is paused");
         }
-        if source == RunSource::Manual && wants_prompt(&graph, from) && payload.trim().is_empty() && files.is_empty() {
+        let prompted = source == RunSource::Manual && wants_prompt(&graph, from);
+        if prompted && payload.trim().is_empty() && files.is_empty() {
             bail!("Write a prompt to run this workflow");
         }
         if open_run(&hub.store, id)?.is_some() {
             bail!("A run is already in progress");
         }
         let snapshot = graph.clone();
-        let new = NewRun { workflow: id, from, source, payload, files, scheduled_for, key: &key };
+        let new = NewRun { workflow: id, from, source, payload, files, prompted, scheduled_for, key: &key };
         if summary["source"].as_str() == Some("script") {
             Begun::Script(super::script_run::start_script(hub, &new, &summary, &snapshot)?)
         } else {
@@ -112,6 +113,8 @@ pub(super) struct NewRun<'a> {
     pub payload: &'a str,
     /// The files of a prompted run (`uploads` metadata in the workflow's own folder).
     pub files: &'a [Value],
+    /// Started through a trigger that asks for a prompt: its run shows the prompt, files or not.
+    pub prompted: bool,
     pub scheduled_for: Option<i64>,
     pub key: &'a str,
 }
@@ -130,9 +133,9 @@ fn wants_prompt(graph: &Graph, from: Option<&str>) -> bool {
 }
 
 fn start_graph(hub: &Hub, new: &NewRun<'_>, summary: &Value, snapshot: &Graph) -> Result<Value> {
-    let NewRun { workflow: id, from, source, payload, files, scheduled_for, key } = *new;
+    let NewRun { workflow: id, from, source, payload, files, prompted, scheduled_for, key } = *new;
     let scope = scope_of(snapshot, from)?;
-    let files = (!files.is_empty()).then(|| serde_json::to_string(files)).transpose()?;
+    let files = prompted.then(|| serde_json::to_string(files)).transpose()?;
     check_ready(snapshot, &scope)?;
     let run_id = new_id();
     let now = now_ms();

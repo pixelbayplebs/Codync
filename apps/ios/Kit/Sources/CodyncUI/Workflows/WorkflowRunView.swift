@@ -181,7 +181,7 @@ struct WorkflowRunView: View {
 
     private func shownTitle(_ step: WorkflowStep) -> String {
         switch step.title {
-        case "Agent", "Notification", "Prompt", "Condition", "Approval", "Chat", "Manual", "Manual with prompt", "Schedule", "Webhook", "Note":
+        case "Agent", "Notification", "Prompt", "Condition", "Approval", "Chat", "Manual", "Schedule", "Webhook", "Note":
             L10n.tr(step.title)
         default:
             step.title

@@ -275,6 +275,11 @@ async fn a_prompted_run_needs_a_prompt_and_files_the_computer_has() {
     assert!(refused.contains("isn't on this computer"), "{refused}");
     let escape = json!({"id": id, "requestId": "escape", "prompt": {"text": "Go", "attachments": ["../../token"]}});
     assert!(host.refused("startWorkflowRun", escape).await.contains("isn't on this computer"));
+    let number = json!({"id": id, "requestId": "number", "prompt": {"text": "Go", "attachments": [123]}});
+    let refused = host.refused("startWorkflowRun", number).await;
+    assert!(refused.contains("upload ids"), "a file that isn't an upload id is refused, not dropped: {refused}");
+    let loose = json!({"id": id, "requestId": "loose", "prompt": {"text": "Go", "attachments": "a.txt"}});
+    assert!(host.refused("startWorkflowRun", loose).await.contains("upload ids"));
 
     let upload = upload_to_workflow(&host, id, "a.txt", "aGk=").await;
     let many: Vec<&str> = std::iter::repeat_n(upload.as_str(), 21).collect();
@@ -293,6 +298,38 @@ async fn a_prompted_run_needs_a_prompt_and_files_the_computer_has() {
 
     let runs = host.call("workflowRuns", json!({"id": id, "limit": 5})).await;
     assert_eq!(runs["runs"].as_array().unwrap().len(), 0, "no refused run was recorded: {runs}");
+}
+
+#[tokio::test]
+async fn a_prompted_run_takes_twenty_files_and_the_longest_text() {
+    let host = common::host::Host::start().await;
+    let created = host.call("createWorkflow", json!({"title": "Edges"})).await;
+    let id = created["workflow"]["id"].as_str().unwrap();
+    // An approval waits for a person, so no agent starts.
+    let graph = json!({
+        "nodes": [
+            {"id": "t", "kind": "trigger", "at": {"x": 80, "y": 80}, "fields": {"trigger": "manualWithPrompt"}},
+            {"id": "a", "kind": "approval", "at": {"x": 480, "y": 80}, "fields": {"question": "Read?"}}
+        ],
+        "edges": [{"id": "t>a:text", "from": "t", "to": "a", "type": "text"}]
+    });
+    let saved = host.call("saveWorkflowGraph", json!({"id": id, "baseRevision": 1, "graph": graph})).await;
+    assert_eq!(saved["ok"], true, "{saved}");
+
+    let mut files = Vec::new();
+    for n in 0..20 {
+        files.push(upload_to_workflow(&host, id, &format!("f{n}.txt"), "aGk=").await);
+    }
+    let full = json!({"id": id, "requestId": "twenty", "prompt": {"text": "Go", "attachments": files}});
+    let run = host.call("startWorkflowRun", full).await;
+    assert_eq!(run["run"]["prompt"]["attachments"].as_array().map(Vec::len), Some(20), "{run}");
+    host.call("stopWorkflowRun", json!({"runId": run["run"]["id"]})).await;
+    wait_status(&host, run["run"]["id"].as_str().unwrap(), "stopped").await;
+
+    let text = "x".repeat(32_000);
+    let long = json!({"id": id, "requestId": "longest", "prompt": {"text": text, "attachments": []}});
+    let run = host.call("startWorkflowRun", long).await;
+    assert_eq!(run["run"]["prompt"]["text"].as_str().map(str::len), Some(32_000), "{run}");
 }
 
 async fn wait_done(host: &common::host::Host, run_id: &str) -> Value {

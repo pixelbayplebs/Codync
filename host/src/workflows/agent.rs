@@ -140,25 +140,27 @@ pub fn begin(hub: &Hub, step_id: &str) -> Result<Option<Prepared>> {
         run::fail_step(hub, step_id, "This step needs instructions")?;
         return Ok(None);
     }
-    let lane = Lane::main(&bot);
-    let turn = hub.store.max_turn(&bot) + 1;
-    let data = json!({"text": format!("Workflow · {}", row.5), "workflowId": row.2, "workflowTitle": row.5, "runId": row.3, "stepId": step_id, "notice": "workflow"});
-    hub.add_entry_once(&format!("workflow-step-{step_id}"), &lane, EntryKind::Notice, turn, &data)?;
     let mut prompt = frame_prompt(hub, &row.11, &bot, &row.5, task, incoming, false);
-    let _ = turn;
     let files = match row.3.as_deref() {
         Some(run_id) => run::run_files(&hub.store, run_id)?,
         None => Vec::new(),
     };
     let mut copies = Vec::new();
-    if !files.is_empty()
-        && let Some(cfg) = hub.store.bot(&bot)?.map(|r| r.config)
-    {
+    if !files.is_empty() {
+        // The run's files have nowhere to go without the bot's folder: the step fails, it never runs without them.
+        let Some(cfg) = hub.store.bot(&bot)?.map(|r| r.config) else {
+            run::fail_step(hub, step_id, "This step's bot is gone")?;
+            return Ok(None);
+        };
         let from = crate::agent::workspace::workflow_path(&row.2).join("uploads");
         let (suffix, planned) = hand_off(&files, &from, &crate::chat::uploads::root(&cfg));
         prompt.push_str(&suffix);
         copies = planned;
     }
+    let lane = Lane::main(&bot);
+    let turn = hub.store.max_turn(&bot) + 1;
+    let data = json!({"text": format!("Workflow · {}", row.5), "workflowId": row.2, "workflowTitle": row.5, "runId": row.3, "stepId": step_id, "notice": "workflow"});
+    hub.add_entry_once(&format!("workflow-step-{step_id}"), &lane, EntryKind::Notice, turn, &data)?;
     Ok(Some(Prepared { lane, prompt, timeout: STEP_TIMEOUT, copies }))
 }
 
@@ -330,6 +332,15 @@ fn refuses_other_bot(owner: &str, bot: &str) -> bool {
 mod tests {
     use super::{copy_files, hand_off, refuses_other_bot};
     use serde_json::json;
+
+    #[test]
+    fn a_prompt_file_that_vanished_fails_the_copy() {
+        let base = std::env::temp_dir().join(format!("codync-gone-{}", uuid::Uuid::new_v4()));
+        let copy = super::FileCopy { from: base.join("missing.txt"), to: base.join("bot").join("missing.txt") };
+        let error = copy_files(&[copy]).expect_err("nothing to copy");
+        assert!(format!("{error:#}").contains("A file of this run's prompt is gone"), "{error:#}");
+        let _ = std::fs::remove_dir_all(&base);
+    }
 
     #[test]
     fn a_prompt_s_files_reach_the_step_bot_s_own_uploads() {

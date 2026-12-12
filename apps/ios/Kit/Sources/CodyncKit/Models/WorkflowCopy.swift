@@ -26,7 +26,6 @@ public enum WorkflowCopy {
         return switch node.kind {
         case .trigger:
             switch node.string("trigger") {
-            case "manualWithPrompt": "Manual with prompt"
             case "schedule": "Schedule"
             case "webhook": "Webhook"
             default: "Manual"
@@ -61,7 +60,6 @@ public enum WorkflowCopy {
         return switch node.kind {
         case .trigger:
             switch node.string("trigger") {
-            case "manualWithPrompt": "Manual with prompt"
             case "schedule": schedule ?? "Schedule"
             case "webhook": "Webhook"
             default: "Manual"
