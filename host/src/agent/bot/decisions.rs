@@ -22,6 +22,15 @@ pub(super) struct Asked {
     reply: oneshot::Sender<Result<Value>>,
 }
 
+/// How the user answered the agent's own question: a press on an option, a message typed in the chat, or their words
+/// on the card itself (`respondQuestion`: an option, its number or own words).
+#[derive(Clone, Copy)]
+pub(super) enum Reply<'a> {
+    Press,
+    Message(&'a Entry),
+    OnCard,
+}
+
 /// Who answered `request_decision`'s open card.
 #[derive(Clone, Copy)]
 pub(super) enum Picked<'a> {
@@ -203,13 +212,11 @@ impl Actor {
 
     /// The answer to the agent's own question, acknowledged. It never queues `Cmd::Send`. `by`: the outside app that
     /// picked it.
-    pub(super) fn decided(
-        &mut self,
-        id: &str,
-        wanted: &str,
-        typed: Option<&Entry>,
-        by: Option<&StartedBy>,
-    ) -> Result<Value> {
+    pub(super) fn decided(&mut self, id: &str, wanted: &str, reply: Reply, by: Option<&StartedBy>) -> Result<Value> {
+        let typed = match reply {
+            Reply::Message(entry) => Some(entry),
+            Reply::Press | Reply::OnCard => None,
+        };
         self.expire_abandoned_decisions();
         let mut card = decision::pending_card(&self.hub.store, id)?;
         // A thread's card is in its bot's chat, numbered with that chat's turns.
@@ -218,10 +225,15 @@ impl Actor {
             decision::expire(&self.hub, id);
             return Err(anyhow!("that card expired: no live call is waiting"));
         }
-        let (choice, via) = decision::answer_card(&card, wanted, typed.is_some())
+        let (choice, via) = decision::answer_card(&card, wanted, !matches!(reply, Reply::Press))
             .ok_or_else(|| anyhow!("no such option on that card"))?;
+        let via = match (reply, via) {
+            (Reply::OnCard, Via::Custom) => Via::Field,
+            (Reply::OnCard, Via::Text) => Via::Button,
+            (_, via) => via,
+        };
         let mut answer = json!({"choice": choice});
-        if via == Via::Custom {
+        if matches!(via, Via::Custom | Via::Field) {
             answer["custom"] = true.into();
         }
         // Save one user entry in this same turn; typed input already has an entry, so update it instead.
@@ -294,7 +306,7 @@ impl Actor {
         let Some(card) = self.hub.store.entry(&id) else { return false };
         if typed_answer(&card, &entry).is_some() {
             let text = entry.data["text"].as_str().unwrap_or_default();
-            match self.decided(&id, text, Some(&entry), None) {
+            match self.decided(&id, text, Reply::Message(&entry), None) {
                 Ok(_) => return true,
                 Err(error) => {
                     tracing::warn!(error = format!("{error:#}"), "typed choice was not acknowledged");
@@ -305,6 +317,14 @@ impl Actor {
         }
         self.expire_decisions(Expiry::OtherMessage);
         false
+    }
+
+    /// `respondQuestion`: the user's answer on the agent's own question card, an option or their own words. Only a
+    /// question the agent still waits on takes it; any other card is left as it is.
+    pub(super) fn answer_question(&mut self, id: &str, answer: &str) -> Result<Value> {
+        self.expire_abandoned_decisions();
+        ensure!(self.asked.contains_key(id), "that card is not an agent's question waiting for an answer");
+        self.decided(id, answer, Reply::OnCard, None)
     }
 
     /// A press on the open card (or its answer for the user, `picked`): answered, and the choice goes to the asker as

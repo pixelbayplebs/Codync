@@ -87,6 +87,9 @@ moveThreadsByStatus()
 /** How a roster avatar shows its agent: its `original` picture as the face, or the `icon` with the logo as a badge. */
 export type AgentPortrait = 'original' | 'icon'
 
+/** When a chat message shows its time at its foot: `always`, or while the pointer is over it (`hover`; a tap on the phones). */
+export type MessageTimes = 'always' | 'hover'
+
 export const prefs = {
   textSize: pref('conversationFontSize', DEFAULT_TEXT_SIZE),
   /** How the Bots list is laid out: under their computer's heading, and the bots in no section by status. */
@@ -146,6 +149,7 @@ export const prefs = {
   appLanguage: pref<AppLanguage>('appLanguage', 'system'),
   /** The working pill unfolds the turn's thinking and steps; off keeps the chat to its messages. */
   thinkingDetails: pref('showThinkingDetails', false),
+  messageTimes: pref<MessageTimes>('messageTimes', 'always'),
   /** The voice input shortcut's tap after its double tap: sends, or stops and keeps the words in the box. */
   voiceShortcutTap: pref<VoiceTap>('voiceShortcutTap', 'send'),
   /** The version this device last opened on, for What's new; `null` before it ever recorded one. */

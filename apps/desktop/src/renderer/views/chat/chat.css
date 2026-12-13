@@ -221,9 +221,27 @@
   background: rgba(var(--text-rgb), 0.06);
 }
 .message {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
+}
+/* A message's time, at its foot on the side across the column from it (Settings › Chat › Message times). */
+.message-time {
+  position: absolute;
+  bottom: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--hover);
+}
+.message-time.shown {
+  opacity: 1;
+}
+.message.agent .message-time {
+  right: 0;
+}
+.message.user .message-time {
+  left: 0;
 }
 .message.user {
   align-items: flex-end;

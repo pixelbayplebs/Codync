@@ -20,7 +20,7 @@ pub(super) fn list(backend: &str, home: &Path) -> Vec<Named> {
     out
 }
 
-fn roots(backend: &str) -> &'static [&'static str] {
+pub(super) fn roots(backend: &str) -> &'static [&'static str] {
     match backend {
         "cursor" => &[
             ".cursor/skills-cursor",
@@ -39,6 +39,13 @@ fn roots(backend: &str) -> &'static [&'static str] {
         "gemini" | "antigravity" => &[".gemini/skills", ".agents/skills"],
         _ => &[".agents/skills"],
     }
+}
+
+/// The skills in one folder (and the folders under it), as `list` reads each of an agent's.
+pub(super) fn in_folder(root: &Path) -> Vec<Named> {
+    let mut out = Vec::new();
+    walk(root, 0, &mut out);
+    out
 }
 
 fn walk(dir: &Path, depth: usize, out: &mut Vec<Named>) {

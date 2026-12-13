@@ -34,7 +34,9 @@ pub fn tick(hub: &Hub) -> Result<()> {
         if !claimed || run::open_run(&hub.store, &workflow)?.is_some() {
             continue;
         }
-        if let Err(error) = run::start(hub, &workflow, &node, Some(&node), RunSource::Schedule, "", Some(when)) {
+        if let Err(error) =
+            run::start(hub, &workflow, &node, Some(&node), RunSource::Schedule, run::RunInput::text(""), Some(when))
+        {
             tracing::info!(workflow, error = format!("{error:#}"), "a scheduled workflow didn't start");
         }
     }

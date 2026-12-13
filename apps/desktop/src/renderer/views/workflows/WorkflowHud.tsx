@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Button, IconButton, Switch } from '../../components/Controls'
 import { Icon } from '../../components/Icon'
 import { AnchoredMenu, type MenuItem } from '../../components/Menu'
-import { HStack } from '../../components/Stack'
+import { HStack, VStack } from '../../components/Stack'
 import { Text } from '../../components/Text'
 import { useTr } from '../../lib/use-language'
 import { WorkflowTip } from './WorkflowTip'
@@ -119,6 +119,7 @@ export function WorkflowHud({ title, enabled, graph, steps, live, runs, hasMore,
           </WorkflowTip>
         ) : null}
       </HStack>
+      {viewing?.prompt && !followLive ? <RunPromptBanner prompt={viewing.prompt} /> : null}
       {notice ? (
         <HStack gap={8} className="workflow-banner">
           <Text size="caption" tone="secondary">{tr(notice)}</Text>
@@ -148,5 +149,25 @@ function runWhenLabel(startedAt: number, tr: (text: string) => string) {
 function runDetail(run: RunSummary, tr: (text: string) => string) {
   const seconds = Math.max(0, (run.endedAt ?? Date.now()) - run.startedAt) / 1000
   const duration = seconds < 60 ? tr('{seconds} s').replaceAll('{seconds}', seconds.toFixed(3)) : runClock(run.startedAt, run.endedAt)
-  return `${runWhenLabel(run.startedAt, tr)} · ${duration}`
+  const asked = run.prompt?.text.split('\n')[0].slice(0, 40)
+  return [asked, `${runWhenLabel(run.startedAt, tr)} · ${duration}`].filter(Boolean).join(' · ')
+}
+
+/** What a past prompted run started from: its words and its files, as the chat shows a message's. */
+function RunPromptBanner({ prompt }: { prompt: NonNullable<RunSummary['prompt']> }) {
+  return (
+    <VStack gap={6} className="workflow-banner workflow-run-prompt">
+      {prompt.text ? <Text size="caption" tone="secondary">{prompt.text}</Text> : null}
+      {prompt.attachments.length ? (
+        <HStack gap={6} wrap>
+          {prompt.attachments.map((file) => (
+            <HStack key={file.id} gap={4} className="workflow-run-prompt-file">
+              <Icon name="paperclip" size={12} />
+              <Text size="caption" truncate>{file.name}</Text>
+            </HStack>
+          ))}
+        </HStack>
+      ) : null}
+    </VStack>
+  )
 }

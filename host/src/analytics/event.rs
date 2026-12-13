@@ -17,6 +17,11 @@ pub enum Event {
     HostStarted,
     /// The watchdog aborted the last host process, which had stopped answering, and the service started this one.
     HostRestartedStuck,
+    /// An API token for the public API was made (`scope`) or revoked.
+    ApiTokenCreated,
+    ApiTokenRevoked,
+    /// The host came back from a stop it didn't make itself and sent the named bot its resume notice (`ok`).
+    ResumeNoticeSent,
     /// A program on this computer sent the API a token this host doesn't hold, such as another user's terminal UI
     /// on the same port; once per host run.
     LocalTokenRejected,
@@ -207,6 +212,9 @@ pub enum Event {
     /// `workflows::script_child::ChildEnd::code`; `signal` on a crash). `crashed` with `signal` 6 is the child
     /// aborting under its memory cap as the async runtime's threads started (fixed in #784).
     WorkflowScriptFailed,
+    /// A manual run started from a prompt the person wrote, or refused (`outcome`: `started`/`refused`; `files`: how
+    /// many; `error`: `no_prompt`, `too_many_files`, `missing_file`, `too_long`, `busy`, `other`).
+    WorkflowPromptRun,
     /// A bot chain without the user paused near its agent's usage limit and left the user a Continue notice (`via`:
     /// `chat::team::limit::Via`, `hops`: handoffs into the chain).
     ChainPaused,
@@ -294,6 +302,9 @@ pub enum Event {
     /// X-Wing handshake; `app`, this app is below the computer's `minApp`). Reported by the desktop through `track`,
     /// and by iOS and Android themselves.
     ChannelVersionRefused,
+    /// The desktop's events stream found 200 or more events waiting at one drain (`size`: `200+`, `500+`, `2000+`):
+    /// a window back from the background froze on such a backlog when each event re-rendered the views.
+    DesktopEventBacklog,
     /// A thread's pull request was looked up and came out otherwise than its last look (`outcome`: `found`, `none`,
     /// `no_gh`, `signed_out`, `not_github`, `failed`; `source`: `reported`, `known`, `branch`; `state`).
     ThreadPrChecked,
@@ -400,6 +411,8 @@ pub enum Event {
     /// `installConnector` failed: its `error` category, never the message.
     ConnectorInstallFailed,
     ConnectorsImported,
+    /// Extensions › Installed read what Claude Code and Codex can use: how many skills, servers and turned-off ones.
+    AgentExtensionsListed,
     BotsImported,
     BotsExported,
     ConnectorRemoved,
@@ -531,6 +544,9 @@ impl Event {
             Self::DraftFilesRestoreFailed => "draft_files_restore_failed",
             Self::HostStarted => "host_started",
             Self::HostRestartedStuck => "host_restarted_stuck",
+            Self::ApiTokenCreated => "api_token_created",
+            Self::ApiTokenRevoked => "api_token_revoked",
+            Self::ResumeNoticeSent => "resume_notice_sent",
             Self::LocalTokenRejected => "local_token_rejected",
             Self::LoginPathUnreadable => "login_path_unreadable",
             Self::TurnKept => "turn_kept",
@@ -635,6 +651,7 @@ impl Event {
             Self::RoutineRetried => "routine_retried",
             Self::RoutineWebhookRefused => "routine_webhook_refused",
             Self::WorkflowScriptFailed => "workflow_script_failed",
+            Self::WorkflowPromptRun => "workflow_prompt_run",
             Self::ChainPaused => "chain_paused",
             Self::ChainContinued => "chain_continued",
             Self::BotMessageSent => "bot_message_sent",
@@ -670,6 +687,7 @@ impl Event {
             Self::ChannelHandshakeFailed => "channel_handshake_failed",
             Self::PushTrimmed => "push_trimmed",
             Self::ChannelVersionRefused => "channel_version_refused",
+            Self::DesktopEventBacklog => "desktop_event_backlog",
             Self::ThreadPrChecked => "thread_pr_checked",
             Self::ThreadBackground => "thread_background",
             Self::ToolTitleFallback => "tool_title_fallback",
@@ -719,6 +737,7 @@ impl Event {
             Self::ConnectorInstalled => "connector_installed",
             Self::ConnectorInstallFailed => "connector_install_failed",
             Self::ConnectorsImported => "connectors_imported",
+            Self::AgentExtensionsListed => "agent_extensions_listed",
             Self::BotsImported => "bots_imported",
             Self::BotsExported => "bots_exported",
             Self::ConnectorRemoved => "connector_removed",

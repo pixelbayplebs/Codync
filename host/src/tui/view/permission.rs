@@ -82,6 +82,10 @@ pub(super) fn decision_card(out: &mut Built, app: &App, e: &Entry, b: &Bot, widt
     if let Some(from) = &from {
         card_row(out, vec![Span::styled(truncate(from, inner), t.dim)], inner);
     }
+    // An agent's question may name itself in a word or two.
+    if let Some(header) = e.data["header"].as_str().filter(|h| !h.trim().is_empty()) {
+        card_row(out, vec![Span::styled(truncate(header, inner), t.dim.add_modifier(Modifier::BOLD))], inner);
+    }
     for l in md::wrap(&[Span::styled(question.to_owned(), t.text.add_modifier(Modifier::BOLD))], inner, &[], &[]) {
         card_row(out, l.spans, inner);
     }
@@ -104,6 +108,14 @@ pub(super) fn decision_card(out: &mut Built, app: &App, e: &Entry, b: &Bot, widt
             let li = out.lines.len();
             card_row(out, line.spans, inner);
             out.buttons.push((li, 3, u(inner), Click::Option { entry: e.id.clone(), option: option.clone() }));
+        }
+        // What the option means, under it (an agent's question).
+        if let Some(detail) = e.data["details"][i].as_str().filter(|d| !d.trim().is_empty()) {
+            for line in md::wrap(&[Span::styled(detail.to_owned(), t.dim)], inner.saturating_sub(5), &[], &[]) {
+                let mut spans = vec![Span::raw("     ")];
+                spans.extend(line.spans);
+                card_row(out, spans, inner);
+            }
         }
     }
     // The message box below takes the user's own words, unless only an option answers the card.
@@ -360,6 +372,25 @@ mod tests {
         assert!(thread[2].contains("Squash or merge?"), "{thread:?}");
         assert!(!thread.iter().any(|l| l.contains("Something else")), "only a pick answers a thread's card");
         assert_eq!((own_buttons, thread_buttons), (2, 2), "the options are pressed as on any card");
+    }
+
+    #[tokio::test]
+    async fn an_agents_question_shows_its_header_and_what_each_option_means() {
+        use serde_json::json;
+        let app = crate::tui::app::test_app();
+        let bot = Bot::parse(&json!({"id": "a", "name": "Ada"})).expect("a bot with an id parses");
+        let entry = json!({"id": "d", "botId": "a", "seq": 1, "kind": "notice", "data": {"decision": true,
+            "status": "pending", "question": "Which database?", "choices": ["SQLite", "Postgres"], "agentQuestion": true,
+            "header": "Database", "details": ["One file, no server", null]}});
+        let (_, e) = Entry::parse(&entry).expect("an entry parses");
+        let mut out = Built::default();
+        decision_card(&mut out, &app, &e, &bot, 60);
+        let lines: Vec<String> = out.lines.iter().map(ToString::to_string).collect();
+        let at =
+            |text: &str| lines.iter().position(|l| l.contains(text)).unwrap_or_else(|| panic!("{text}: {lines:?}"));
+        assert!(at("Database") < at("Which database?"), "the header heads the question");
+        assert_eq!(at("One file, no server"), at("SQLite") + 1, "a meaning goes under its option");
+        assert_eq!(out.buttons.len(), 2, "a meaning is no button of its own");
     }
 
     #[test]

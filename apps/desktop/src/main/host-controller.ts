@@ -10,6 +10,8 @@ import { unregisterScreenAgent } from './screen'
 import { identity } from './environment'
 import { hostEnvironmentError } from '../shared/environment'
 import type { HostSetupStage } from './analytics'
+import { HostWatchdog } from '../shared/host-watchdog'
+import { WatchdogFiles, lookNow } from './host-watchdog'
 
 /** `CODYNC_PORT` / `CODYNC_HOME` point the app at a dev host started with `codync-host serve`. */
 export const devPort = process.env.CODYNC_PORT ? Number(process.env.CODYNC_PORT) : null
@@ -112,6 +114,11 @@ export class HostController extends EventEmitter<{ change: []; setupFailed: [sta
   private preparingForUpdate = false
   /** The update request already passed on to the app's updater. */
   private updateRequest: number | null = null
+  /** Restarts a host that ran and stopped answering; only once it ran, so first setup stays `refresh`'s. */
+  private readonly watchdog = new HostWatchdog()
+  readonly watchdogFiles = new WatchdogFiles(dataDir)
+  private ran = false
+  private watching = false
 
   get binary(): string | null {
     const candidates = [
@@ -303,7 +310,9 @@ export class HostController extends EventEmitter<{ change: []; setupFailed: [sta
       const problem = await this.attachLocal()
       // It may have started a reinstall (a stale build), which connects on its own.
       if (generation !== this.generation) return
+      if (devPort === null && this.ran && problem?.stage !== 'environment') void this.watch(!problem)
       if (!problem) {
+        this.ran = true
         this.failures = 0
         this.setState({ kind: 'running' })
         if (devPort === null && prefs.get('hostRestartAfterAppUpdate') === true) prefs.set('hostRestartAfterAppUpdate', false)
@@ -320,6 +329,27 @@ export class HostController extends EventEmitter<{ change: []; setupFailed: [sta
       if (bin && devPort === null) this.expectedHash = await hashFile(bin)
       void tick()
     })()
+  }
+
+  /** One look of the watchdog; a restart it calls for reinstalls the service, which starts the host again. */
+  private async watch(up: boolean) {
+    if (this.watching || this.installing || this.preparingForUpdate) return
+    this.watching = true
+    try {
+      const look = await lookNow(up, this.watchdogFiles.paused)
+      if (this.watchdog.look(look) !== 'restart') return
+      await this.watchdogFiles.log(`host on port ${port} not answering (CPU ${look.cpuPercent}%): restarting it`)
+      await this.watchdogFiles.busy(true)
+      await this.install()
+      const ok = await answersWithin(60_000)
+      this.watchdog.restarted(Date.now(), ok)
+      await this.watchdogFiles.log(ok ? 'host back' : `host did not come back (attempt ${this.watchdog.fails})`)
+    } catch (error) {
+      await this.watchdogFiles.log(`restart failed: ${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      await this.watchdogFiles.busy(false)
+      this.watching = false
+    }
   }
 
   /** Attaches the local host once it answers, and again when its token or identity changed; else says why not. */
@@ -355,6 +385,14 @@ export class HostController extends EventEmitter<{ change: []; setupFailed: [sta
     this.updateRequest = health.updateRequested
     this.emit('updateRequested')
   }
+}
+
+/** Whether the host answers within `ms`, asked every two seconds. */
+async function answersWithin(ms: number): Promise<boolean> {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(2000)) {
+    if (await fetchHealth()) return true
+  }
+  return false
 }
 
 async function readToken(): Promise<string | null> {

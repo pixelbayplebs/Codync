@@ -199,7 +199,7 @@ fn check_trigger(node: &Node) -> Result<()> {
     let kind = field_str(&node.fields, "trigger").and_then(TriggerKind::parse);
     let Some(kind) = kind else { bail!(problem("field", "Pick how this workflow starts")) };
     match kind {
-        TriggerKind::Manual | TriggerKind::Webhook => {
+        TriggerKind::Manual | TriggerKind::ManualWithPrompt | TriggerKind::Webhook => {
             if node.schedule.is_some() {
                 bail!(problem("schedule", "Only a schedule trigger has a time"));
             }
@@ -372,6 +372,16 @@ mod tests {
         graph.nodes[1] = yes;
         graph.edges.clear();
         assert!(validate(&graph, &bots).unwrap_err().to_string().contains("pattern"));
+    }
+
+    #[test]
+    fn a_manual_trigger_with_a_prompt_validates_and_has_no_time() {
+        let mut trigger = node("t", NodeKind::Trigger, fields(json!({"trigger": "manualWithPrompt"})));
+        let graph = Graph { nodes: vec![trigger.clone()], edges: vec![], strokes: vec![] };
+        validate(&graph, &bots).unwrap();
+        trigger.schedule = Some(Trigger::Cron { expression: "0 9 * * *".into(), time_zone: "UTC".into() });
+        let graph = Graph { nodes: vec![trigger], edges: vec![], strokes: vec![] };
+        assert!(validate(&graph, &bots).unwrap_err().to_string().contains("Only a schedule trigger has a time"));
     }
 
     #[test]

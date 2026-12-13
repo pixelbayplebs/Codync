@@ -90,6 +90,24 @@ pub fn plugin_entry(agent: &str, home: &Path, name: &str) -> Option<PluginEntry>
     Some(installs.iter().find_map(|dir| entry_in(dir, manifest, item)).unwrap_or(PluginEntry::Unknown))
 }
 
+/// The folders `agent`'s plugin `plugin` keeps its skills in, in the install in use: `skills/` and the skills paths
+/// its manifest declares. Empty for a plugin that isn't installed, or an agent without plugins Codync knows. Blocking.
+pub fn plugin_skill_folders(agent: &str, home: &Path, plugin: &str) -> Vec<PathBuf> {
+    if !plain(plugin) {
+        return Vec::new();
+    }
+    let (installs, manifest) = match agent {
+        "claude" => (claude_installs(home, plugin), ".claude-plugin/plugin.json"),
+        "codex" => (codex_installs(home, plugin), ".codex-plugin/plugin.json"),
+        _ => return Vec::new(),
+    };
+    let Some(dir) = installs.into_iter().next() else { return Vec::new() };
+    std::iter::once(PathBuf::from("skills"))
+        .chain(declared_skills(&dir.join(manifest)))
+        .map(|path| dir.join(path))
+        .collect()
+}
+
 /// What `item` is in the plugin installed in `dir`, if the plugin has it: a command, or a skill in `skills/` or in a
 /// skills path its `manifest` declares (a folder of skills, or the skill's own folder).
 fn entry_in(dir: &Path, manifest: &str, item: &str) -> Option<PluginEntry> {

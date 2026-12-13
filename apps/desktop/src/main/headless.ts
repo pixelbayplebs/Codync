@@ -7,8 +7,13 @@ import { app, type BrowserWindow } from 'electron'
  */
 export const headless = !app.isPackaged && Boolean(process.env.CODYNC_HEADLESS)
 
-/** Every window's `webPreferences`: a page whose window is never shown must keep drawing and running its timers. */
-export const webPreferences = (preload: string) => ({ preload, sandbox: true, contextIsolation: true, backgroundThrottling: !headless })
+/**
+ * Every window's `webPreferences`. A headless run throttles none: a page whose window is never shown must keep
+ * running its timers. `behind: 'live'` (the chat window) is never throttled either: behind others (alt-tab on Windows)
+ * it keeps applying the events stream as it comes, so coming back never finds minutes of held work to catch up on.
+ */
+export const webPreferences = (preload: string, behind: 'throttled' | 'live' = 'throttled') =>
+  ({ preload, sandbox: true, contextIsolation: true, backgroundThrottling: !headless && behind === 'throttled' })
 
 /** Shows `win`, taking the keyboard unless `inactive`. A headless run leaves it hidden. */
 export function present(win: BrowserWindow, inactive = false) {

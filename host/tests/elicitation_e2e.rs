@@ -133,3 +133,56 @@ async fn a_question_no_card_can_answer_never_hangs() {
     assert_eq!(reply(&host, &bot, 3).await["result"], json!({"action": "cancel"}));
     idle(&host, &bot).await;
 }
+
+#[tokio::test]
+async fn a_question_with_options_takes_a_press_or_own_words_on_its_card() {
+    let host = Host::start().await;
+    let bot = auto_bot(&host).await;
+
+    send(&host, &bot, "ASK_OPTIONS").await;
+    let asked = card(&host, &bot).await;
+    assert_eq!(asked["data"]["choices"], json!(["SQLite", "Postgres"]), "{asked}");
+    assert_eq!(asked["data"]["agentQuestion"], true);
+    assert_eq!(asked["data"]["header"], "Database");
+    assert_eq!(asked["data"]["details"], json!(["One file", null]));
+    // A press, on the card: the option's value goes back.
+    host.call("respondQuestion", json!({"entryId": asked["id"], "answer": "Postgres"})).await;
+    assert_eq!(reply(&host, &bot, 0).await["result"], json!({"action": "accept", "content": {"answer": "postgres"}}));
+    idle(&host, &bot).await;
+
+    // Own words typed on the card answer it, without a chat message.
+    send(&host, &bot, "ASK_OPTIONS").await;
+    let asked = card(&host, &bot).await;
+    host.call("respondQuestion", json!({"entryId": asked["id"], "answer": "MySQL, the one ops runs"})).await;
+    assert_eq!(
+        reply(&host, &bot, 1).await["result"],
+        json!({"action": "accept", "content": {"answer": "MySQL, the one ops runs"}})
+    );
+    idle(&host, &bot).await;
+
+    // A message typed in the chat while it waits is the answer too.
+    send(&host, &bot, "ASK_OPTIONS").await;
+    card(&host, &bot).await;
+    send(&host, &bot, "whatever is cheapest").await;
+    assert_eq!(
+        reply(&host, &bot, 2).await["result"],
+        json!({"action": "accept", "content": {"answer": "whatever is cheapest"}})
+    );
+    idle(&host, &bot).await;
+}
+
+#[tokio::test]
+async fn respond_question_answers_only_an_agents_waiting_question() {
+    let host = Host::start().await;
+    let bot = auto_bot(&host).await;
+    send(&host, &bot, "ASK_OPTIONS").await;
+    let asked = card(&host, &bot).await;
+    let error = host.refused("respondQuestion", json!({"entryId": asked["id"], "answer": "  "})).await;
+    assert!(error.contains("answer"), "{error}");
+    let error = host.refused("respondQuestion", json!({"entryId": "nope", "answer": "SQLite"})).await;
+    assert!(error.contains("unknown"), "{error}");
+    host.call("stop", json!({"botId": bot})).await;
+    assert_eq!(reply(&host, &bot, 0).await["result"], json!({"action": "cancel"}));
+    let error = host.refused("respondQuestion", json!({"entryId": asked["id"], "answer": "SQLite"})).await;
+    assert!(error.contains("already answered or expired"), "{error}");
+}

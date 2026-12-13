@@ -57,6 +57,9 @@ pub struct Routine {
     /// The folder its runs work in, an absolute path; none: the bot's. A run with one always works in a thread.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<String>,
+    /// A cron run starts up to this many seconds after its time, at random (`0..=3600`; 0: on time).
+    #[serde(default)]
+    pub jitter_seconds: u32,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -290,7 +293,7 @@ impl Routines {
 
     pub fn save(&self, hub: &Hub, bot: &str, body: &Value) -> Result<Value> {
         let row = agent_bot(hub, bot)?;
-        let Checked { name, instruction, triggers, timeout, folder } = Checked::parse(body)?;
+        let Checked { name, instruction, triggers, timeout, folder, jitter } = Checked::parse(body)?;
         let now = now_ms();
         let id = body["id"].as_str().map_or_else(|| uuid::Uuid::new_v4().to_string(), str::to_owned);
         let updated = body["id"].is_string();
@@ -299,6 +302,7 @@ impl Routines {
             if !updated && s.routines.iter().filter(|r| !r.deleted).count() >= 1000 {
                 bail!("routine limit reached");
             }
+            let jitter = jitter.unwrap_or_else(|| old.as_ref().map_or(0, |r| r.jitter_seconds));
             let r = Routine {
                 id: id.clone(),
                 bot_id: row.config.id.clone(),
@@ -309,11 +313,12 @@ impl Routines {
                 updated_at: now,
                 next_runs: if let Some(old) = &old
                     && old.triggers == triggers
+                    && old.jitter_seconds == jitter
                     && (body["enabled"] != true || old.enabled)
                 {
                     old.next_runs.clone()
                 } else {
-                    triggers.iter().map(|t| t.next(now)).collect::<Result<_>>()?
+                    plan(&triggers, jitter, now)?
                 },
                 triggers,
                 webhook_key: old.as_ref().map_or_else(webhook_key, |r| r.webhook_key.clone()),
@@ -323,6 +328,7 @@ impl Routines {
                 last_error: None,
                 progress: old.as_ref().and_then(|r| r.progress.clone()),
                 folder: folder.applied(old.as_ref().and_then(|r| r.folder.clone()))?,
+                jitter_seconds: jitter,
             };
             if !(1..=86_400).contains(&r.timeout_seconds) {
                 bail!("timeoutSeconds must be between 1 and 86400");
@@ -342,7 +348,7 @@ impl Routines {
         self.change(store, |s| {
             let r = own_mut(&mut s.routines, bot, id)?;
             if enabled && !r.enabled {
-                r.next_runs = r.triggers.iter().map(|t| t.next(now_ms())).collect::<Result<_>>()?;
+                r.next_runs = plan(&r.triggers, r.jitter_seconds, now_ms())?;
             }
             r.enabled = enabled;
             r.updated_at = now_ms();
@@ -497,9 +503,14 @@ fn agent_bot(hub: &Hub, bot: &str) -> Result<crate::store::BotRow> {
 fn required<'a>(body: &'a Value, key: &str) -> Result<&'a str> {
     body[key].as_str().with_context(|| format!("{key} is required"))
 }
+/// Each trigger's next run after `now`, a cron one delayed by the routine's jitter.
+fn plan(triggers: &[Trigger], jitter: u32, now: i64) -> Result<Vec<Option<i64>>> {
+    triggers.iter().map(|t| Ok(t.jittered(t.next(now)?, jitter, &mut schedule::roll))).collect()
+}
+
 fn public(r: &Routine) -> Value {
     json!({"id":r.id,"botId":r.bot_id,"name":r.name,"instruction":r.instruction,"triggers":r.triggers,"enabled":r.enabled,"createdAt":r.created_at,"updatedAt":r.updated_at,
-        "timeoutSeconds":r.timeout_seconds,"lastError":r.last_error,"folder":r.folder,
+        "timeoutSeconds":r.timeout_seconds,"jitterSeconds":r.jitter_seconds,"lastError":r.last_error,"folder":r.folder,
         "triggerDescriptions":r.triggers.iter().map(Trigger::description).collect::<Vec<_>>(),"nextRunAt": if r.enabled {r.next_runs.iter().flatten().min().copied()} else {None}})
 }
 fn new_run(r: &Routine, event: Value, delivery_id: Option<String>) -> Run {

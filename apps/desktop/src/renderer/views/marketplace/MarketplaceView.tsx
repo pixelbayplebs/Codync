@@ -10,6 +10,8 @@ import { useScreenViewed } from '../../store/analytics'
 import type { ComputerChoice } from '../computer-choice'
 import { ComputerBadge } from '../ComputerBadge'
 import { AgentSheet } from './AgentSheet'
+import { AgentExtensionSections, ExtensionFilters, useAgentExtensions } from './AgentExtensions'
+import { shown, type ExtensionFilter } from './installed-extensions'
 import { CredentialsView } from './CredentialsView'
 import { CustomConnectorSheet, NewSkillSheet } from './ConnectorSheets'
 import { ConnectorDetailSheet } from './ConnectorDetail'
@@ -253,7 +255,12 @@ function InstalledView({ back }: { back: () => void }) {
   const [removing, setRemoving] = useState<{ id: string; name: string; isSkill: boolean } | null>(null)
   const [signingIn, setSigningIn] = useState<string | null>(null)
   const [viewingSkill, setViewingSkill] = useState<SkillRef | null>(null)
-  const empty = plugins.installedConnectors.length === 0 && plugins.installedSkills.length === 0
+  const [filter, setFilter] = useState<ExtensionFilter>({ agent: 'all', kind: 'all' })
+  const extensions = useAgentExtensions()
+  const codyncConnectors = shown(filter, 'codync', 'connector') ? plugins.installedConnectors : []
+  const codyncSkills = shown(filter, 'codync', 'skill') ? plugins.installedSkills : []
+  const agents = [...new Set((extensions.items ?? []).map((i) => i.agent))]
+  const empty = codyncConnectors.length === 0 && codyncSkills.length === 0 && !(extensions.items ?? []).some((i) => shown(filter, i.agent, i.kind))
 
   const signIn = async (id: string) => {
     setSigningIn(id)
@@ -280,11 +287,12 @@ function InstalledView({ back }: { back: () => void }) {
       <div className="market-installed-body">
         <div className="market-scroll scroll-edges">
           <div className="market-page-content">
-            {empty ? <EmptyState icon="shippingbox" title="Nothing installed" detail="Connectors and skills you add show up here." /> : null}
-            {plugins.installedConnectors.length ? (
-              <MarketSection title="Connectors">
+            <ExtensionFilters filter={filter} agents={agents} onChange={setFilter} />
+            {empty && extensions.items !== null ? <EmptyState icon="shippingbox" title="Nothing installed" detail="Connectors and skills you add show up here." /> : null}
+            {codyncConnectors.length ? (
+              <MarketSection title={`Codync · ${tr('Connectors')}`}>
                 <ItemGrid>
-                  {plugins.installedConnectors.map((c) => (
+                  {codyncConnectors.map((c) => (
                     <ItemRow
                       key={c.id}
                       title={c.name}
@@ -301,10 +309,10 @@ function InstalledView({ back }: { back: () => void }) {
                 </ItemGrid>
               </MarketSection>
             ) : null}
-            {plugins.installedSkills.length ? (
-              <MarketSection title="Skills">
+            {codyncSkills.length ? (
+              <MarketSection title={`Codync · ${tr('Skills')}`}>
                 <ItemGrid>
-                  {plugins.installedSkills.map((s) => (
+                  {codyncSkills.map((s) => (
                     <ItemRow
                       key={s.id}
                       title={s.name}
@@ -317,6 +325,7 @@ function InstalledView({ back }: { back: () => void }) {
                 </ItemGrid>
               </MarketSection>
             ) : null}
+            <AgentExtensionSections items={extensions.items} failed={extensions.failed} filter={filter} />
           </div>
         </div>
       </div>

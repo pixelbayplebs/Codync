@@ -32,3 +32,10 @@ export function effortLevel(option: ModelOption, selection: string | undefined):
 export function effortSelection(option: ModelOption, id: string): string | undefined {
   return id === option.default ? undefined : id
 }
+
+/** The model picker's search: what is typed (trimmed, any case) in the model's name or its id, which also names its
+ * provider where the agent lists one (`anthropic/claude-sonnet-4-5`). Nothing typed matches every model. */
+export function modelMatches(model: { id: string; label: string }, query: string): boolean {
+  const typed = query.trim().toLowerCase()
+  return !typed || model.label.toLowerCase().includes(typed) || model.id.toLowerCase().includes(typed)
+}

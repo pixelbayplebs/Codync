@@ -12,7 +12,8 @@ use crate::workflows::{
 };
 
 const STYLES: [&str; 5] = ["hourly", "daily", "weekdays", "weekly", "custom"];
-const TRIGGERS: [TriggerKind; 3] = [TriggerKind::Manual, TriggerKind::Schedule, TriggerKind::Webhook];
+const TRIGGERS: [TriggerKind; 4] =
+    [TriggerKind::Manual, TriggerKind::ManualWithPrompt, TriggerKind::Schedule, TriggerKind::Webhook];
 
 pub(super) fn cycle_trigger(node: &mut Node, delta: isize) -> bool {
     let current = field_str(&node.fields, "trigger").and_then(TriggerKind::parse).unwrap_or(TriggerKind::Manual);
@@ -23,7 +24,7 @@ pub(super) fn cycle_trigger(node: &mut Node, delta: isize) -> bool {
     }
     match next {
         TriggerKind::Schedule => set_schedule(node, "daily", "").is_ok(),
-        TriggerKind::Manual | TriggerKind::Webhook => {
+        TriggerKind::Manual | TriggerKind::ManualWithPrompt | TriggerKind::Webhook => {
             node.schedule = None;
             node.fields.insert("trigger".into(), json!(next.as_str()));
             node.fields.remove("timezone");

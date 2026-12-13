@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { isGroup } from '@shared/models'
-import { agentOf, groupParts, NO_BOT_GROUP, OWN_FOLDER_GROUP, plansFoldKey, statusGroupTitle, taskLine, threadSections, type ThreadGroup, type ThreadRowOf, type WorkTask } from '@shared/work'
+import { isGroup, type Bot } from '@shared/models'
+import { agentOf, groupParts, workingBots, NO_BOT_GROUP, OWN_FOLDER_GROUP, plansFoldKey, statusGroupTitle, taskLine, threadSections, type ThreadGroup, type ThreadRowOf, type WorkTask } from '@shared/work'
 import { isPlan } from '@shared/plans'
 import { AgentIcon } from '../components/AgentIcon'
-import { BotAvatar, NoBotAvatar } from '../components/Avatar'
+import { AvatarStack, BotAvatar, NoBotAvatar } from '../components/Avatar'
 import { IconButton } from '../components/Controls'
 import { AnchoredMenu, useContextMenu, type MenuItem } from '../components/Menu'
 import { Icon } from '../components/Icon'
@@ -80,6 +80,7 @@ export function ThreadList({ roster, picked, pick, start, openChat, editBot }: {
         task={task}
         mark={threadMark({ task, shown })}
         agent={agentOf(task, of.bot)}
+        faces={workingBots(task, of.bot, of.store.bots)}
         label={label}
         plan={planMark && isPlan(task)}
         selected={picked !== null && picked.taskId === task.id && sameRef(picked.ref, of.ref)}
@@ -216,11 +217,11 @@ function ListEnd({ reached }: { reached: () => void }) {
   return <div ref={end} aria-hidden />
 }
 
-/** One thread of the list: the coding agent it runs on (↪ while on a fallback), a clipboard on a plan outside a group's Plans heading, its title (a routine's run: when it started), its pull request
+/** One thread of the list: the faces of the bots working in it (`workingBots`; a thread without a bot: the coding agent it runs on), ↪ while on a fallback, a clipboard on a plan outside a group's Plans heading, its title (a routine's run: when it started), its pull request
  * (a click opens it) and its one mark (`threadMark`: for a thread the user started, its notification dot too; none
  * for one a bot started unless its computer shows bot threads' status), whose
  * place a `…` takes while the row is hovered; the `…` and a right-click open its menu. */
-function ThreadRow({ flip, task, mark, agent, label, plan, selected, open, items }: { flip: string; task: WorkTask; mark: ThreadMark; agent: string | null; label: string; plan: boolean; selected: boolean; open?: () => void; items: () => MenuItem[] }) {
+function ThreadRow({ flip, task, mark, agent, faces, label, plan, selected, open, items }: { flip: string; task: WorkTask; mark: ThreadMark; agent: string | null; faces: Bot[]; label: string; plan: boolean; selected: boolean; open?: () => void; items: () => MenuItem[] }) {
   const tr = useTr()
   const store = useStore()
   const context = useContextMenu()
@@ -230,7 +231,7 @@ function ThreadRow({ flip, task, mark, agent, label, plan, selected, open, items
   return (
     <div className={`thread-item ${more || context.open ? 'menu-open' : ''}`} data-flip={flip} onContextMenu={context.onContextMenu}>
       <Open className={`thread-row ${selected ? 'selected' : ''}`} data-thread-row={task.title} data-work-status={task.status} onClick={open} title={task.title}>
-        <span className="thread-agent">{agent ? <AgentIcon registry={store.agentRegistry(agent)} size={14} /> : null}</span>
+        <span className="thread-agent">{faces.length ? <AvatarStack bots={faces} size={14} /> : agent ? <AgentIcon registry={store.agentRegistry(agent)} size={14} /> : null}</span>
         {task.fallback ? <span className="thread-fallback fade-in"><Icon name="arrow.turn.down.right" size={9} color="var(--secondary)" title={tr('On a fallback')} /></span> : null}
         {plan ? <Icon name="list.bullet.clipboard" size={11} color="var(--secondary)" title={tr('Plan')} /> : null}
         <Text tone="text" truncate grow>{label}</Text>

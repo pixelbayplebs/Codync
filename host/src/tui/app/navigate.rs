@@ -118,9 +118,11 @@ impl App {
             return;
         }
         self.answering.insert(entry.to_owned(), option.to_owned());
-        // A choice card answers with the option's text, an approval with its id.
-        let choice = self.is_decision(entry);
-        let (method, args) = if choice {
+        // A choice card answers with the option's text, an approval with its id; an agent's own question takes it on
+        // the card (`respondQuestion`).
+        let (method, args) = if self.is_agent_question(entry) {
+            ("respondQuestion", json!({"entryId": entry, "answer": option}))
+        } else if self.is_decision(entry) {
             ("respondDecision", json!({"entryId": entry, "option": option}))
         } else {
             ("respondPermission", json!({"entryId": entry, "optionId": option}))
@@ -130,11 +132,16 @@ impl App {
 
     /// Whether `entry` is a choice card (`request_decision`): it answers with an option's text, not its id.
     fn is_decision(&self, entry: &str) -> bool {
-        self.entries
-            .values()
-            .flat_map(|entries| entries.values())
-            .find(|e| e.id == entry)
-            .is_some_and(|e| e.kind == super::model::Kind::Decision)
+        self.entry(entry).is_some_and(|e| e.kind == super::model::Kind::Decision)
+    }
+
+    /// Whether `entry` is a choice card for an agent's own question (`agentQuestion`).
+    fn is_agent_question(&self, entry: &str) -> bool {
+        self.entry(entry).is_some_and(|e| e.kind == super::model::Kind::Decision && e.data["agentQuestion"] == true)
+    }
+
+    fn entry(&self, id: &str) -> Option<&Entry> {
+        self.entries.values().flat_map(|entries| entries.values()).find(|e| e.id == id)
     }
 
     pub(super) fn answer_kind(&mut self, key: char) {

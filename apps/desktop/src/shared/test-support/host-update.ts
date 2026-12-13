@@ -3,6 +3,7 @@ import * as crypto from 'node:crypto'
 import * as path from 'node:path'
 import { environmentProfile, hostEnvironmentError } from '../environment.ts'
 import { loadMainModule, settle } from './main-module.ts'
+import { HostWatchdog } from '../host-watchdog.ts'
 
 export function hostUpdateFixture(options: { environment?: 'main' | 'dev'; platform?: string; devPort?: string; installed?: boolean; missingBinary?: boolean; restartMarker?: boolean } = {}) {
   const identity = environmentProfile(options.environment ?? 'main')
@@ -65,6 +66,12 @@ export function hostUpdateFixture(options: { environment?: 'main' | 'dev'; platf
     './environment': { identity },
     '../shared/environment': { hostEnvironmentError },
     './screen': { unregisterScreenAgent: () => { order.push('unregisterScreen') } },
+    // The watchdog stays paused here: its own tests are in host-watchdog.test.ts.
+    '../shared/host-watchdog': { HostWatchdog },
+    './host-watchdog': {
+      WatchdogFiles: class { paused = true; async log() {} async busy() {} async setPaused() {} },
+      lookNow: async (up: boolean) => ({ now: 0, up, paused: true, uptimeMs: 0, cpuPercent: 0 }),
+    },
   }, {
     __dirname: '/app/out/main',
     process: { env: options.devPort ? { CODYNC_PORT: options.devPort } : {}, resourcesPath: '/bundle' },

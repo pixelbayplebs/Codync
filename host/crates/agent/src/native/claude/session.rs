@@ -9,7 +9,7 @@ use super::{Reader, tool_call};
 use crate::acp::AUTH_REQUIRED;
 use crate::events::{Event, Task, TaskChange, TaskEnd, TaskKind, ToolContent, TurnEnd, TurnOutcome};
 use crate::native::serve::{Client, INTERNAL_ERROR, INVALID_PARAMS, RESOURCE_NOT_FOUND, RpcError};
-use crate::native::to_acp;
+use crate::native::{question, to_acp};
 use anyhow::Result;
 use serde_json::{Value, json};
 use std::collections::HashSet;
@@ -506,6 +506,7 @@ impl Session {
         let Some(request_id) = line["request_id"].as_str() else { return };
         let request = &line["request"];
         let answer = match request["subtype"].as_str() {
+            Some("can_use_tool") if request["tool_name"] == "AskUserQuestion" => Ok(self.questions(request).await),
             Some("can_use_tool") => self.permission(request).await,
             Some("elicitation") => self.elicitation(request).await,
             other => Err(format!("{} is not supported", other.unwrap_or("this request"))),
@@ -542,6 +543,17 @@ impl Session {
             }
         };
         Ok(permission_answer(picked.as_deref(), input, request))
+    }
+
+    /// `AskUserQuestion`: each question as a form of its own (`question`), and the answers under their questions; a
+    /// question left unanswered refuses the call, so Claude asks in its reply instead.
+    async fn questions(&self, request: &Value) -> Value {
+        let input = &request["input"];
+        match question::ask_all(&self.client, &self.id, &question::claude_questions(input)).await {
+            Some(answers) => question::claude_answer(input, &answers),
+            None => json!({"behavior": "deny",
+                "message": "The user didn't answer the question here. Ask it in your reply instead, if you still need it."}),
+        }
     }
 
     /// An MCP server's form as `elicitation/create`, and the user's answer back; anything else is declined.

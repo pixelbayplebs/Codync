@@ -149,6 +149,10 @@ fn a_saved_routine_reports_whether_it_has_a_folder_of_its_own_kept_or_set() {
     let folder = |answer: Value| answered(event, p.clone(), &answer).expect("reported")["folder"].clone();
     assert_eq!(folder(json!({"routine": {"folder": "/work/site"}})), true);
     assert_eq!(folder(json!({"routine": {"folder": null}})), false);
+    let jittered = |answer: Value| answered(event, p.clone(), &answer).expect("reported")["jittered"].clone();
+    assert_eq!(jittered(json!({"routine": {"jitterSeconds": 300}})), true, "never how long");
+    assert_eq!(jittered(json!({"routine": {"jitterSeconds": 0}})), false);
+    assert_eq!(jittered(json!({"routine": {}})), false);
 }
 
 #[test]
@@ -683,4 +687,17 @@ fn a_new_session_names_where_it_was_started_with_a_fixed_word() {
     assert_eq!(via(json!({"botId": "b1", "via": "menu"})), "menu");
     assert_eq!(via(json!({"botId": "b1"})), "menu", "a client from before `/new`");
     assert_eq!(via(json!({"botId": "b1", "via": "something else"})), "menu", "never the value as sent");
+}
+
+#[test]
+fn listing_what_the_agents_can_use_reports_counts_never_names() {
+    let (event, p) = observe(&Caller::Local, "agentExtensions", &json!({})).expect("tracked");
+    assert_eq!(event, Event::AgentExtensionsListed);
+    let answer = json!({"items": [
+        {"kind": "skill", "name": "review", "enabled": true},
+        {"kind": "connector", "name": "github", "enabled": true},
+        {"kind": "connector", "name": "db", "enabled": false},
+    ]});
+    let p = Value::Object(answered(event, p, &answer).expect("reported"));
+    assert_eq!(p, json!({"client": "local", "skills": 1, "connectors": 2, "off": 1}));
 }

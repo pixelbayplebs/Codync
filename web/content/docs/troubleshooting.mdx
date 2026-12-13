@@ -9,6 +9,8 @@ The desktop app says **The host isn't running**, with **Try again**. In a termin
 3. **Linux:** run `codync-host install` from a real login session (an SSH login, not `sudo su user`), and `sudo loginctl enable-linger "$USER"` so it keeps running after you log out. `journalctl --user -u codync-host -f` shows its log. See [Linux servers](/docs/linux-servers#install).
 4. **Windows:** security software may have stopped it or removed its startup entry. See [Windows and antivirus](/docs/windows-antivirus).
 
+While it runs, the desktop app starts the host again by itself when it stops answering: once the computer has settled (three minutes after it started, and not too busy), or after ten minutes regardless. A restart that doesn't help waits 2, then 5, then 15 minutes before the next. Turn this off with **Restart Codync when it stops** in **Settings → Computers** (for example while you stop Codync on purpose). To have a bot pick up interrupted work after such a restart, pick it in **After a restart, tell** there: twenty seconds after the computer comes back from a stop it didn't make itself, that bot gets a message saying so. If you set up a watchdog of your own, such as a scheduled task, you can remove it once you rely on this one; Codync doesn't touch it.
+
 ## The phone can't reach the computer
 
 The computer's status shows next to its name above its bots, and at the top of its bots' chats.

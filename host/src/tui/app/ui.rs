@@ -360,6 +360,8 @@ pub struct Form {
     /// The login profile it runs on; `None`: the computer's own sign-in.
     pub login_profile: Option<String>,
     pub model: Editor,
+    /// What was typed in the model field before ←→ picked a model from the ones it matches; `None`: the field's text.
+    pub model_query: Option<String>,
     /// Model settings (effort, fast…) and the model they were picked for.
     pub model_options: (String, BTreeMap<String, String>),
     pub fast: bool,
@@ -428,6 +430,11 @@ pub struct Form {
 impl Form {
     pub fn current(&self) -> Field {
         FIELDS[self.field]
+    }
+
+    /// The model field's search: what ←→ step through the matches of.
+    pub fn model_search(&self) -> &str {
+        self.model_query.as_deref().unwrap_or(&self.model.text)
     }
 
     /// The settings picked for the model now in the field; another model has none yet.

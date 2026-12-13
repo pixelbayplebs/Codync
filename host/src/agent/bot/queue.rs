@@ -1,6 +1,6 @@
 //! Commands from clients and the queue of turns waiting for the bot.
 
-use super::decisions::Picked;
+use super::decisions::{Picked, Reply};
 use super::{Actor, CANCEL_GRACE, Cmd, Done, HostTurn, Inflight, NoticeStyle, Queued, RESUME_PROMPT, StartedBy};
 use crate::agent::fallback::carry::Change;
 use crate::agent::own_memory;
@@ -85,9 +85,14 @@ impl Actor {
                     let answer = if self.open_card.as_ref().is_some_and(|card| card.id == entry_id) {
                         self.answer_open_card(&entry_id, &choice, by.as_ref().map_or(Picked::User, Picked::App))
                     } else {
-                        self.decided(&entry_id, &choice, None, by.as_ref())
+                        self.decided(&entry_id, &choice, Reply::Press, by.as_ref())
                     };
                     let _ = reply.send(answer);
+                }
+            }
+            Cmd::Question { entry_id, answer, reply } => {
+                if !reply.is_closed() {
+                    let _ = reply.send(self.answer_question(&entry_id, &answer));
                 }
             }
             Cmd::AnswerForUser { answer, message, reply } => {
@@ -370,7 +375,17 @@ impl Actor {
                     match crate::workflows::agent_begin(&self.hub, &id) {
                         Ok(Some(prepared)) => {
                             self.routine_deadline = Some(Instant::now() + prepared.timeout);
-                            let result = self.start_turn(prepared.lane, &[], &prepared.prompt, false, done_tx).await;
+                            let copies = prepared.copies;
+                            // A prompted run's files go into this bot's uploads first, where its prompt says they are.
+                            let copied =
+                                tokio::task::spawn_blocking(move || crate::workflows::agent_copy_files(&copies))
+                                    .await
+                                    .map_err(anyhow::Error::from)
+                                    .and_then(|copied| copied);
+                            let result = match copied {
+                                Ok(()) => self.start_turn(prepared.lane, &[], &prepared.prompt, false, done_tx).await,
+                                Err(error) => Err(error),
+                            };
                             if let Err(error) = result {
                                 self.routine_deadline = None;
                                 self.hub.workflows.finish(&self.hub, &id, None, Some(&format!("{error:#}")), false);

@@ -157,7 +157,7 @@ fn make_link(source: &Path, target: &Path, _dir: bool) -> std::io::Result<()> {
 /// A junction for a folder: unlike a symlink it needs no privilege. A file symlink does, so without it the file
 /// is copied once (never a database: a copy of one is a second, stale database).
 #[cfg(windows)]
-fn make_link(source: &Path, target: &Path, dir: bool) -> std::io::Result<()> {
+pub(crate) fn make_link(source: &Path, target: &Path, dir: bool) -> std::io::Result<()> {
     if dir {
         let made =
             std::process::Command::new("cmd").args(["/d", "/c", "mklink", "/J"]).arg(target).arg(source).output()?;

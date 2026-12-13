@@ -16,6 +16,8 @@ pub enum Caller {
     Device { key: String, scopes: Vec<Scope> },
     /// A channel opened to redeem a pairing code; may only call `pair`.
     Pairing { key: String },
+    /// A program on this computer with an API token (loopback only): the public API's methods of its scope.
+    Token { id: String, scope: crate::public_api::Scope },
 }
 
 impl Caller {
@@ -23,13 +25,19 @@ impl Caller {
     pub fn device_key(&self) -> &str {
         match self {
             Self::Local => "local",
-            Self::Device { key, .. } | Self::Pairing { key } => key,
+            Self::Device { key, .. } | Self::Pairing { key } | Self::Token { id: key, .. } => key,
         }
     }
 }
 
 /// Methods only this computer may call.
 const LOCAL_ONLY: &[&str] = &[
+    // API tokens are made and revoked only on this computer, never by a device or another token.
+    "apiTokens",
+    "createApiToken",
+    "revokeApiToken",
+    // Only this computer's app picks the bot its host messages after a restart.
+    "setResumeNotice",
     "hostUpdateStatus",
     "checkHostUpdate",
     "setHostAutomaticUpdates",
@@ -126,6 +134,7 @@ pub fn permit(caller: &Caller, method: &str) -> Result<(), Forbidden> {
     let ok = match caller {
         Caller::Local => method != "pair",
         Caller::Pairing { .. } => false,
+        Caller::Token { scope, .. } => crate::public_api::scope_for(method).is_some_and(|needed| *scope >= needed),
         Caller::Device { scopes, .. } => {
             let needs = if SCREEN.contains(&method) { Scope::Screen } else { Scope::Control };
             !LOCAL_ONLY.contains(&method) && method != "pair" && scopes.contains(&needs)

@@ -344,9 +344,17 @@ pub(super) fn form_view(buf: &mut Buffer, area: Rect, app: &App, f: &Form) {
                     Some(None) => "loading models…".to_owned(),
                     Some(Some(list)) if !list.is_empty() => {
                         let id = f.model.text.trim();
-                        list.iter()
-                            .find(|m| m.id == id)
-                            .map_or_else(|| format!("‹ › {} models", list.len()), |m| format!("‹ {} ›", m.name))
+                        let shown = list.iter().find(|m| m.id == id);
+                        // A search (typed, then ←→) says how many it found; none says so.
+                        match (app.model_matches(f), shown) {
+                            (Some((0, _)), _) => tr("No results").into_owned(),
+                            (Some((found, all)), shown) if found < all => shown.map_or_else(
+                                || format!("‹ › {found}/{all}"),
+                                |m| format!("‹ {} › {found}/{all}", m.name),
+                            ),
+                            (_, Some(m)) => format!("‹ {} ›", m.name),
+                            _ => format!("‹ › {} models", list.len()),
+                        }
                     }
                     _ => String::new(),
                 };
@@ -699,7 +707,7 @@ pub(super) fn form_view(buf: &mut Buffer, area: Rect, app: &App, f: &Form) {
         Field::Skills => "←→ move · space toggle · i details · tab next",
         Field::Agent => "←→ change · ↵ install / sign in · tab next",
         Field::LoginProfile => "←→ change · ↵ add login profile · tab next",
-        Field::Model => "←→ pick a model · or type its id",
+        Field::Model => "type to search · ←→ pick a model · or type its id",
         Field::Fallbacks | Field::ThreadFallbacks => {
             "←→ pick · space add / model · a agent · c login profile · [ ] move · x remove"
         }

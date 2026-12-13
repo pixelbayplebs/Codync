@@ -230,6 +230,7 @@ pub enum RoutineField {
     Instruction,
     Folder,
     When,
+    Delay,
 }
 
 pub struct RoutineForm {
@@ -238,6 +239,8 @@ pub struct RoutineForm {
     pub name: Editor,
     pub instruction: Editor,
     pub when: Editor,
+    /// The random delay before a scheduled run, in seconds as typed (`jitterSeconds`); empty keeps what it has.
+    pub delay: Editor,
     /// The full path its runs work in, empty for the bot's own folder; `None` on a host without `routineFolder`.
     pub folder: Option<Editor>,
     /// What an edited routine runs on; kept when `when` stays empty.
@@ -525,11 +528,42 @@ impl App {
         current: &str,
         d: isize,
     ) -> Option<String> {
+        self.cycle_matching_model(backend, login_profile, current, "", d)
+    }
+
+    /// ←→ on the model field with `query` typed: the models whose name or id has it (any case), or, with nothing
+    /// typed, "default" and every model. `None` while the list loads or when nothing matches.
+    pub(in crate::tui) fn cycle_matching_model(
+        &self,
+        backend: &str,
+        login_profile: Option<&str>,
+        current: &str,
+        query: &str,
+        d: isize,
+    ) -> Option<String> {
         let list = self.models_for(backend, login_profile)?.as_ref()?;
-        let mut ids = vec![String::new()];
-        ids.extend(list.iter().filter(|m| !m.id.is_empty()).map(|m| m.id.clone()));
-        let i = ids.iter().position(|x| x == current).unwrap_or(0);
+        let query = query.trim();
+        let mut ids = if query.is_empty() { vec![String::new()] } else { Vec::new() };
+        ids.extend(list.iter().filter(|m| !m.id.is_empty() && model_matches(m, query)).map(|m| m.id.clone()));
+        if ids.is_empty() {
+            return None;
+        }
+        let i = match ids.iter().position(|x| x == current) {
+            Some(i) => i,
+            // Unsearched, a model not in the list counts as "default": → the first model, ← the last.
+            None if query.is_empty() => 0,
+            // A pick from outside the matches (what was typed) steps to the first one, either way.
+            None => return Some(ids[0].clone()),
+        };
         Some(ids[super::app::cycle(i, d, ids.len())].clone())
+    }
+
+    /// How many of the agent's models the model field's search matches, of how many; `None` while they load.
+    pub(in crate::tui) fn model_matches(&self, f: &super::app::Form) -> Option<(usize, usize)> {
+        let list = self.models_for(&f.backend, f.login_profile.as_deref())?.as_ref()?;
+        let models = list.iter().filter(|m| !m.id.is_empty());
+        let query = f.model_search().trim();
+        Some((models.clone().filter(|m| model_matches(m, query)).count(), models.count()))
     }
 
     /// The settings (effort, fast…) `backend`'s `model` offers.
@@ -542,6 +576,13 @@ impl App {
         let list = self.models_for(backend, login_profile).and_then(Option::as_ref);
         list.and_then(|l| l.iter().find(|m| m.id == model)).map_or(&[], |m| &m.options)
     }
+}
+
+/// The model search (the desktop's `modelMatches`): `query` in the model's name or its id, which also names its
+/// provider where the agent lists one (`anthropic/claude-sonnet-4-5`), in any case.
+fn model_matches(m: &super::app::AgentModel, query: &str) -> bool {
+    let query = query.to_lowercase();
+    m.name.to_lowercase().contains(&query) || m.id.to_lowercase().contains(&query)
 }
 
 /// Opens `url` in this computer's browser, when the host is this computer.

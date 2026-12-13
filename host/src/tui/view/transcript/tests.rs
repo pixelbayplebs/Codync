@@ -378,3 +378,23 @@ async fn a_sent_plan_draws_its_command_as_a_capsule() {
     assert!(bold("/plan"), "the capsule");
     assert!(!bold("the launch"), "the topic stays text");
 }
+
+#[test]
+fn a_messages_time_is_dim_at_the_right_edge_of_its_header() {
+    let app = app_with_bots();
+    let at = 1_765_550_700_000;
+    for (kind, data) in [
+        (Kind::User, serde_json::json!({"text": "hi"})),
+        (Kind::Agent, serde_json::json!({"text": "Hello.", "final": true})),
+    ] {
+        let e = Entry { id: "m".into(), seq: 1, turn: 1, kind, created_at: at, data };
+        let mut out = Built::default();
+        entry_lines(&mut out, &app, &app.bots["a"], &e, &HashMap::new(), 40);
+        let head = &out.lines[0];
+        let text = head.to_string();
+        assert_eq!(text.chars().count(), 40, "{kind:?}: the header spans the width: {text:?}");
+        assert!(text.ends_with(&format!("{} ", clock(at))), "{kind:?}: the time closes the line: {text:?}");
+        let last = head.spans.iter().rev().find(|s| !s.content.trim().is_empty()).expect("a time");
+        assert_eq!(last.style, theme().dim, "{kind:?}: in the dim ink");
+    }
+}

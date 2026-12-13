@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { draftOf, normalizeBot, type Entry } from './models.ts'
 import { contextLine, contextPercent, normalizeGroupChats, planLine, groupChatLine, threadsOfStep, threadsStep, UNLIMITED_STEP, wireMaxThreads, withLastChoice } from './work.ts'
-import { agentOf, backgroundLabel, threadSections, NO_BOT_GROUP, botStatusGroup, canCutIn, canRetry, waitsForUsage, capsuleLabel, gitState, givesWay, taskLine, normalizeWork, outsideStatus, worksOutside, pendingAsks, pendingCards, readOnlyReason, rosterLine, showsThreads, summaryLine, cardsLast, threadEntries, threadFallback, waitText, whereLine, wherePath, workCounts, workSections, workStatusWord, type ThreadGrouping, type WorkTask, type WorkStatus, startedByLine, groupLine } from './work.ts'
+import { agentOf, backgroundLabel, threadSections, NO_BOT_GROUP, botStatusGroup, canCutIn, canRetry, waitsForUsage, capsuleLabel, gitState, givesWay, taskLine, normalizeWork, outsideStatus, worksOutside, pendingAsks, pendingCards, readOnlyReason, rosterLine, showsThreads, summaryLine, cardsLast, threadEntries, threadFallback, waitText, whereLine, wherePath, workCounts, workSections, workStatusWord, type ThreadGrouping, type WorkTask, type WorkStatus, startedByLine, groupLine, workingBots } from './work.ts'
 
 const same = (text: string) => text
 const task = (id: string, status: WorkStatus = 'working', change: Partial<WorkTask> = {}): WorkTask => ({
@@ -637,4 +637,16 @@ test("a plan thread's choice card goes after the other entries of its turn, and 
   const answered = entry('c1', 'notice', 1, { decision: true, status: 'answered' })
   assert.deepEqual(order([answered, entry('n1', 'notice', 1, { planWork: ['w1'] }), entry('a1', 'agent', 1)]), ['c1', 'n1', 'a1'], 'an answered card stays before what its answer made')
   assert.deepEqual(order([card('c1', 1), card('c2', 1), entry('a1', 'agent', 1)]), ['a1', 'c1', 'c2'], 'cards keep their order')
+})
+
+test("a thread's faces are its bot's, then the bot that asked for it; a thread without a bot has none", () => {
+  const owner = normalizeBot({ id: 'own', name: 'Owner' })
+  const asker = normalizeBot({ id: 'ask', name: 'Asker' })
+  const bots = new Map([[owner.id, owner], [asker.id, asker]])
+  assert.deepEqual(workingBots(task('t'), owner, bots).map((b) => b.id), ['own'])
+  assert.deepEqual(workingBots(task('t', 'working', { source: { kind: 'request', id: 'ask' } }), owner, bots).map((b) => b.id), ['own', 'ask'])
+  assert.deepEqual(workingBots(task('t', 'working', { source: { kind: 'request', id: 'gone' } }), owner, bots).map((b) => b.id), ['own'], "an asker this computer doesn't list")
+  assert.deepEqual(workingBots(task('t', 'working', { source: { kind: 'request', id: 'own' } }), owner, bots).map((b) => b.id), ['own'], 'asked by itself')
+  assert.deepEqual(workingBots(task('t', 'working', { source: { kind: 'routine', id: 'ask' } }), owner, bots).map((b) => b.id), ['own'], 'a routine is no bot')
+  assert.deepEqual(workingBots(task('t'), normalizeBot({ id: 'p', plain: true }), bots), [])
 })

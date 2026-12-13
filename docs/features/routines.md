@@ -34,8 +34,9 @@ adds its Repeat chips (Hourly, Daily, Weekdays, Weekly, Custom), only the rows t
 weekday chips, or a typed cron for Custom) and the Time zone row, which opens a searchable list. New recurring
 schedules default to Daily at 09:00 in the device's time zone. Under the group the host describes the schedule and
 shows the next run. Run settings holds the Folder row, on a host that has it (the folder's name, the x back to the
-bot's folder, the picker on tap), and the Timeout as a menu of durations (1 minute to 24 hours, keeping a routine's
-own other value). A saved webhook routine shows its URL and key as rows of the When to run group. A fixed footer
+bot's folder, the picker on tap), the Timeout as a menu of durations (1 minute to 24 hours, keeping a routine's
+own other value) and, for a schedule, the Random delay (desktop: seconds typed;
+terminal UI: the Delay field, in seconds, empty keeps it). A saved webhook routine shows its URL and key as rows of the When to run group. A fixed footer
 keeps Create routine / Save changes and inline errors visible while the form scrolls. Layout details:
 [UI conventions](../design/ui-conventions.md).
 The layout uses the same light/dark tokens, type family and custom controls as the
@@ -179,6 +180,14 @@ host checks the run's turn (its thread's) for a tool call whose ACP kind isn't `
   event and the button. A retry while a run of the routine is under way queues behind
   it; while 16 wait it is refused (busy); a paused routine is refused until it's resumed.
 
+A cron routine can have a random delay (`jitterSeconds`, whole seconds `0..=3600`, default 0; checked in
+`check.rs`): each time its schedule is planned (`plan` on save or resume, `schedule_due` after a run is queued) the
+next cron time is pushed back by a random draw in `0..=jitterSeconds` (`Trigger::jittered`, the draw `schedule::roll`
+from the OS random source, injected in tests), so routines on the same clock time don't all start at once. The
+delayed time is what is stored and shown as `nextRunAt`; interval, one-time, webhook and event triggers are never
+delayed. A jitter longer than the cron's period skips the slots it overruns. A save without `jitterSeconds` keeps the
+routine's; a changed one replans the next runs.
+
 Each run has a timeout (default one hour, configurable from 1 to 86400 seconds).
 A hung agent is terminated so subsequent work can proceed (a run in the box: its thread is stopped, and its process
 ended if it ignores that for 15 seconds). When the time limit cuts
@@ -249,7 +258,7 @@ All normal methods use the existing authenticated host API / authorized E2E chan
 |---|---|
 | `routines` | `botId` |
 | `routineSchedule` | `triggers` + preferred `timeZone` to load, or `draft` to preview; returns hydrated form, validated triggers, summary, warning, next run |
-| `saveRoutine` | `botId`, optional `id`, `name`, `instruction`, `schedule` form or `triggers`, optional `enabled`, `timeoutSeconds`, `folder` (a full path of an existing folder; null or empty clears it; omitted keeps it) |
+| `saveRoutine` | `botId`, optional `id`, `name`, `instruction`, `schedule` form or `triggers`, optional `enabled`, `timeoutSeconds`, `jitterSeconds` (0 to 3600; omitted keeps it), `folder` (a full path of an existing folder; null or empty clears it; omitted keeps it) |
 | `setRoutineEnabled` | `botId`, `id`, `enabled` |
 | `deleteRoutine` | `botId`, `id` |
 | `runRoutine` | `botId`, `id` (a waiting retry runs now instead; while a run is under way the new one queues behind it, refused `busy` only while 16 wait) |

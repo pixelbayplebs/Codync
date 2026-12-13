@@ -78,3 +78,25 @@
   display: grid;
   place-items: center;
 }
+/* A thread's bots: each face after the first slides under its left neighbour by the stack's overlap. */
+.avatar-stack {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.avatar-stack-face {
+  display: flex;
+  flex: none;
+  border-radius: 50%;
+}
+.avatar-stack-face + .avatar-stack-face {
+  margin-left: var(--avatar-stack-overlap);
+}
+.avatar-stack-more {
+  display: grid;
+  place-items: center;
+  background: var(--group);
+  font-family: ui-rounded, var(--font);
+  font-weight: 700;
+  color: var(--secondary);
+}

@@ -230,6 +230,7 @@ fn call_event(method: &str, b: &Value, p: &mut Map<String, Value>) -> Option<Eve
             Event::ConnectorInstalled
         }
         "importConnectors" => Event::ConnectorsImported,
+        "agentExtensions" => Event::AgentExtensionsListed,
         "importBots" => Event::BotsImported,
         "exportBots" => Event::BotsExported,
         "removeConnector" => Event::ConnectorRemoved,
@@ -459,6 +460,14 @@ pub fn answered(event: Event, mut p: Map<String, Value>, answer: &Value) -> Opti
         Event::ConnectorsImported => {
             p.insert("count".into(), answer["items"].as_array().map_or(0, Vec::len).into());
         }
+        // How many of each kind one read found and how many are off; never their names.
+        Event::AgentExtensionsListed => {
+            let items = answer["items"].as_array().map_or(&[][..], Vec::as_slice);
+            let count = |kind: &str| items.iter().filter(|i| i["kind"] == kind).count();
+            p.insert("skills".into(), count("skill").into());
+            p.insert("connectors".into(), count("connector").into());
+            p.insert("off".into(), items.iter().filter(|i| i["enabled"] == false).count().into());
+        }
         // The file names its app: only the ones Codync reads leave the computer.
         Event::BotsImported => {
             let source = answer["source"].as_str().filter(|s| matches!(*s, "grok-bot" | "openbot"));
@@ -484,6 +493,7 @@ pub fn answered(event: Event, mut p: Map<String, Value>, answer: &Value) -> Opti
         // Whether the saved routine names a folder of its own (kept or just set), never the path.
         Event::RoutineSaved => {
             p.insert("folder".into(), (!answer["routine"]["folder"].is_null()).into());
+            p.insert("jittered".into(), answer["routine"]["jitterSeconds"].as_u64().is_some_and(|s| s > 0).into());
         }
         // An id it couldn't quote: the message went out without the quote.
         Event::BotQuoted => {

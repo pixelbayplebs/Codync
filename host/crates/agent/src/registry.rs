@@ -398,17 +398,38 @@ async fn download(url: &str, timeout: Duration) -> Result<Vec<u8>> {
 // ponytail: grows by one build per update while the host runs; count live processes per folder if disk use hurts.
 static STARTED_FROM: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
 
-/// Registry builds update often; keep only the version just installed, and the ones agents may still run from.
+/// Registry builds update often; keep only the version just installed, and the ones agents may still run from. Every
+/// other build's files go, and its path becomes a link to the new build: a bot started from it before this host run
+/// (or by another process on this data dir) still finds an agent there instead of "No such file or directory".
 fn remove_other_versions(installed: &Path) {
     let Some(parent) = installed.parent() else { return };
     let Ok(entries) = std::fs::read_dir(parent) else { return };
     let started = STARTED_FROM.locked();
     for e in entries.flatten() {
         let p = e.path();
-        if p != installed && p.is_dir() && !started.contains(&p) {
-            let _ = std::fs::remove_dir_all(p);
+        let is_build = std::fs::symlink_metadata(&p).is_ok_and(|m| m.is_dir() || m.is_symlink());
+        if p == installed || !is_build || started.contains(&p) {
+            continue;
+        }
+        // On a link (an older build's), this removes the link only.
+        if std::fs::remove_dir_all(&p).is_ok()
+            && let Err(e) = link_build(installed, &p)
+        {
+            tracing::warn!(error = format!("{e:#}"), path = %p.display(), "couldn't link an old agent build to the new one");
         }
     }
+}
+
+/// A folder link `at` → `build`.
+#[cfg(unix)]
+fn link_build(build: &Path, at: &Path) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(build, at)
+}
+
+/// A junction (no privilege needed), or a directory symlink when junctions fail (it needs Developer Mode).
+#[cfg(windows)]
+fn link_build(build: &Path, at: &Path) -> std::io::Result<()> {
+    crate::accounts::slot::make_link(build, at, true).or_else(|_| std::os::windows::fs::symlink_dir(build, at))
 }
 
 /// Blocking: unpacks `archive` into `dir` and makes `cmd` executable.
@@ -480,15 +501,29 @@ mod tests {
         assert_eq!(npx_hash("@agentclientprotocol/codex-acp@2.0.0"), "317ff93dc6c5b519");
     }
 
+    /// A bot started before an update (by an earlier host run, or another process on the same data dir, so not in
+    /// [`STARTED_FROM`]) keeps its old build's path: after the update that path must still hold an agent, or its next
+    /// session fails with "No such file or directory". Old builds' files go; their path leads to the new build.
     #[test]
-    fn keeps_only_the_installed_version() {
+    fn an_old_version_path_leads_to_the_new_build() {
         let root = std::env::temp_dir().join(format!("codync-ver-{}", uuid::Uuid::new_v4()));
-        for v in ["1.0.0", "1.1.0"] {
+        let install = |v: &str| {
             std::fs::create_dir_all(root.join(v)).unwrap();
-        }
-        remove_other_versions(&root.join("1.1.0"));
-        assert!(!root.join("1.0.0").exists());
-        assert!(root.join("1.1.0").exists());
+            std::fs::write(root.join(v).join("agent"), v).unwrap();
+            remove_other_versions(&root.join(v));
+        };
+        std::fs::create_dir_all(root.join("1.0.0")).unwrap();
+        std::fs::write(root.join("1.0.0").join("agent"), "1.0.0").unwrap();
+        install("1.1.0");
+        // The next update re-points the older link too.
+        install("1.2.0");
+        let read = |v: &str| std::fs::read_to_string(root.join(v).join("agent")).unwrap_or_else(|e| format!("{e}"));
+        let (old, older) = (read("1.1.0"), read("1.0.0"));
+        let new_build_kept = root.join("1.2.0").join("agent").exists();
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(old, "1.2.0");
+        assert_eq!(older, "1.2.0");
+        assert!(new_build_kept);
     }
 
     /// #500: an adapter (then Claude's) opened each new session with the CLI beside it. Another start that installed the

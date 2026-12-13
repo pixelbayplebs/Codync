@@ -236,6 +236,7 @@ export class BotSync extends BotMirror {
               if (catchUpLeft === 0) this.finishRefetch()
             },
             (error) => (error ? reject(error) : resolve()),
+            (size) => analytics.track({ event: 'desktop_event_backlog', size: size >= 2000 ? '2000+' : size >= 500 ? '500+' : '200+' }),
           )
         })
       } catch (error) {

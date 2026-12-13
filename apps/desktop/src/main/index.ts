@@ -108,7 +108,7 @@ function openChat() {
     show: false,
     backgroundColor: background(),
     titleBarStyle: isMac ? 'hidden' : 'default',
-    webPreferences: webPreferences(join(__dirname, '../preload/index.js')),
+    webPreferences: webPreferences(join(__dirname, '../preload/index.js'), 'live'),
   })
   // CODYNC_SHOW_INACTIVE: development and UI checks open the window without taking focus.
   chat.on('ready-to-show', () => chat && present(chat, Boolean(process.env.CODYNC_SHOW_INACTIVE)))
@@ -215,6 +215,11 @@ function registerIPC(tray: Tray) {
   })
   ipcMain.handle('app:launchAtLogin', () => launchAtLogin())
   ipcMain.handle('app:setLaunchAtLogin', (_e, on: boolean) => setLaunchAtLogin(on))
+  ipcMain.handle('app:hostWatchdog', () => !host.watchdogFiles.paused)
+  ipcMain.handle('app:setHostWatchdog', async (_e, on: boolean) => {
+    await host.watchdogFiles.setPaused(!on)
+    return !host.watchdogFiles.paused
+  })
   ipcMain.handle('app:resetAllData', async () => {
     // Tell paired devices first: connected ones see "No access" at once, and the account drops
     // this computer instead of keeping an unreachable older copy of it.

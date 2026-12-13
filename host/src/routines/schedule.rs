@@ -23,6 +23,18 @@ pub(super) fn local_time(at: i64) -> Option<String> {
     Some(DateTime::from_timestamp_millis(at)?.with_timezone(&zone).format("%Y-%m-%d %H:%M (%Z)").to_string())
 }
 
+/// The longest jitter a routine takes, in seconds.
+pub const MAX_JITTER: u32 = 3600;
+
+/// A random whole number in `0..=max`, for [`Trigger::jittered`].
+pub fn roll(max: u32) -> u32 {
+    if max == 0 {
+        return 0;
+    }
+    // A failed OS random source only means no delay.
+    getrandom::u32().map_or(0, |n| n % max.saturating_add(1))
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Trigger {
@@ -96,6 +108,17 @@ impl Trigger {
             }
             Self::Webhook | Self::Event { .. } => None,
         })
+    }
+
+    /// `at` delayed by `roll(jitter_seconds)` seconds when this is a cron trigger and the routine has a jitter, so
+    /// routines on the same clock time don't all start at once. `roll(max)` gives a whole number in `0..=max`.
+    pub fn jittered(&self, at: Option<i64>, jitter_seconds: u32, roll: &mut impl FnMut(u32) -> u32) -> Option<i64> {
+        match (self, at) {
+            (Self::Cron { .. }, Some(at)) if jitter_seconds > 0 => {
+                Some(at.saturating_add(i64::from(roll(jitter_seconds)).saturating_mul(1000)))
+            }
+            _ => at,
+        }
     }
 
     /// Skip missed intervals without moving the original cadence forward on each tick.
@@ -228,6 +251,30 @@ mod tests {
         assert!(t.matches(&serde_json::json!({"source":"github","event":"pull_request.opened","repo":"owner/repo"})));
         assert!(!t.matches(&serde_json::json!({"source":"github","event":"pull_request.opened","repo":"other/repo"})));
     }
+    #[test]
+    fn a_cron_run_is_delayed_by_the_roll_and_nothing_else_is() {
+        let cron = Trigger::Cron { expression: "0 9 * * *".into(), time_zone: "UTC".into() };
+        let mut asked = Vec::new();
+        let mut roll = |max: u32| {
+            asked.push(max);
+            90
+        };
+        assert_eq!(cron.jittered(Some(1_000), 300, &mut roll), Some(91_000));
+        assert_eq!(cron.jittered(None, 300, &mut roll), None);
+        assert_eq!(cron.jittered(Some(1_000), 0, &mut roll), Some(1_000), "no jitter rolls nothing");
+        assert_eq!(Trigger::Interval { seconds: 60 }.jittered(Some(1_000), 300, &mut roll), Some(1_000));
+        assert_eq!(Trigger::Once { at: 5 }.jittered(Some(5), 300, &mut roll), Some(5));
+        assert_eq!(asked, [300], "only a cron trigger with a jitter rolls, up to the jitter");
+    }
+
+    #[test]
+    fn the_random_roll_stays_within_the_jitter() {
+        assert_eq!(roll(0), 0);
+        for _ in 0..200 {
+            assert!(roll(5) <= 5);
+        }
+    }
+
     #[test]
     fn invalid_schedules_are_rejected() {
         assert!(Trigger::Interval { seconds: 0 }.validate(0).is_err());

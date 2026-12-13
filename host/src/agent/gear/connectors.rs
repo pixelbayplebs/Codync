@@ -19,7 +19,7 @@ pub(super) fn list(backend: &str, home: &Path) -> Vec<Named> {
     out
 }
 
-fn files(backend: &str) -> &'static [&'static str] {
+pub(super) fn files(backend: &str) -> &'static [&'static str] {
     match backend {
         "cursor" => &[".cursor/mcp.json"],
         "claude" => &[".claude.json", ".claude/settings.json"],
@@ -32,27 +32,60 @@ fn files(backend: &str) -> &'static [&'static str] {
     }
 }
 
+/// The servers that apply everywhere and are on, as an agent's list shows them.
 fn read_file(path: &Path, out: &mut Vec<Named>) {
+    let servers = servers(path).into_iter().filter(|s| s.enabled && s.project.is_none());
+    out.extend(servers.map(|s| Named { name: s.name, description: String::new(), detail: s.detail }));
+}
+
+/// An MCP server a config file lists, turned off or not.
+pub(super) struct Server {
+    pub name: String,
+    pub detail: String,
+    pub enabled: bool,
+    /// The project folder it is set up for (Claude's `projects` in `~/.claude.json`); `None`: everywhere.
+    pub project: Option<String>,
+}
+
+/// Every server in one config file: the ones that apply everywhere, then, in Claude's `~/.claude.json`, each
+/// project's own (its `disabledMcpServers` turned off). The file is untrusted: only names and public details leave it.
+pub(super) fn servers(path: &Path) -> Vec<Server> {
     if std::fs::metadata(path).is_ok_and(|meta| meta.is_dir()) {
-        return;
+        return Vec::new();
     }
-    let Some(text) = read_limited(path, MCP_BYTES) else { return };
+    let Some(text) = read_limited(path, MCP_BYTES) else { return Vec::new() };
     if path.extension().is_some_and(|ext| ext == "toml") {
-        out.extend(mcp_toml(&text));
-        return;
+        return mcp_toml(&text);
     }
-    let Ok(value) = serde_json::from_str::<Value>(&text) else { return };
-    let Some(servers) = servers_object(path, &value) else { return };
+    let Ok(value) = serde_json::from_str::<Value>(&text) else { return Vec::new() };
+    let mut out = Vec::new();
+    if let Some(servers) = servers_object(path, &value) {
+        push_servers(servers, None, &[], &mut out);
+    }
+    let projects = value.get("projects").and_then(Value::as_object).filter(|_| path.ends_with(".claude.json"));
+    for (folder, project) in projects.into_iter().flatten() {
+        let Some(servers) = project.get("mcpServers").and_then(Value::as_object) else { continue };
+        let off: Vec<&str> = project
+            .get("disabledMcpServers")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        push_servers(servers, Some(&clip(folder, TEXT_CHARS)), &off, &mut out);
+    }
+    out.truncate(MAX_ITEMS);
+    out
+}
+
+fn push_servers(servers: &Map<String, Value>, project: Option<&str>, off: &[&str], out: &mut Vec<Server>) {
     for (name, server) in servers {
         let Some(server) = server.as_object() else { continue };
-        if server.get("enabled").and_then(Value::as_bool) == Some(false) {
-            continue;
-        }
+        let enabled = server.get("enabled").and_then(Value::as_bool) != Some(false) && !off.contains(&name.as_str());
         let name = clip(name, NAME_CHARS);
-        if name.is_empty() {
-            continue;
+        if !name.is_empty() {
+            out.push(Server { name, detail: server_detail(server), enabled, project: project.map(str::to_owned) });
         }
-        out.push(Named { name, description: String::new(), detail: server_detail(server) });
     }
 }
 
@@ -224,19 +257,19 @@ fn visible_url(raw: &str) -> String {
     }
 }
 
-/// `[mcp_servers.<name>]` tables in Codex's `config.toml`. `enabled = false` leaves the server out.
-fn mcp_toml(text: &str) -> Vec<Named> {
+/// `[mcp_servers.<name>]` tables in Codex's `config.toml`; `enabled = false` turns one off.
+fn mcp_toml(text: &str) -> Vec<Server> {
     let Ok(doc) = text.parse::<DocumentMut>() else { return Vec::new() };
     let Some(servers) = doc.get("mcp_servers").and_then(Item::as_table_like) else { return Vec::new() };
     servers
         .iter()
-        .filter(|(_, server)| server.get("enabled").and_then(Item::as_bool) != Some(false))
         .filter_map(|(name, server)| {
             let name = clip(name, NAME_CHARS);
-            (!name.is_empty()).then(|| Named {
+            (!name.is_empty()).then(|| Server {
                 name,
-                description: String::new(),
                 detail: clip(&toml_detail(server), TEXT_CHARS),
+                enabled: server.get("enabled").and_then(Item::as_bool) != Some(false),
+                project: None,
             })
         })
         .collect()
