@@ -12,6 +12,8 @@ pub const MAX_GRAPH_BYTES: usize = 1024 * 1024;
 pub const MAX_COORD: f64 = 1_000_000.0;
 pub const MAX_SIZE: f64 = 100_000.0;
 pub const MAX_INPUT: usize = 32_000;
+/// Files one prompted run starts with.
+pub const MAX_PROMPT_FILES: usize = 20;
 pub const MAX_TEXT: usize = 32_000;
 pub const MAX_RUN_PAGE: i64 = 50;
 pub const MAX_VERSIONS: i64 = 50;

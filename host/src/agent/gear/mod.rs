@@ -5,10 +5,12 @@
 //! detail is a command with credentials removed, or only a URL's origin.
 
 mod connectors;
+mod installed;
 mod plugins;
 mod rules;
 mod skills;
 
+pub use installed::list as installed;
 use serde_json::{Value, json};
 use std::io::Read;
 use std::path::{Path, PathBuf};

@@ -76,7 +76,7 @@ function TriggerFields({ node, readOnly, patch, onChange }: { node: Node; readOn
     <VStack gap={8}>
       <SegmentedChoice
         selection={kind}
-        options={[{ id: 'manual', label: 'Manual' }, { id: 'schedule', label: 'Schedule' }, { id: 'webhook', label: 'Webhook' }]}
+        options={[{ id: 'manual', label: 'Manual' }, { id: 'manualWithPrompt', label: 'With prompt' }, { id: 'schedule', label: 'Schedule' }, { id: 'webhook', label: 'Webhook' }]}
         onChange={(trigger) => {
           if (readOnly) return
           if (trigger === 'schedule') onChange({ ...node, fields: { ...node.fields, trigger } })

@@ -1120,7 +1120,7 @@ pub fn start_script(
     summary: &Value,
     snapshot: &super::model::Graph,
 ) -> Result<String> {
-    let run::NewRun { workflow: id, from, source, payload, scheduled_for, key } = *new;
+    let run::NewRun { workflow: id, from, source, payload, scheduled_for, key, .. } = *new;
     if let Some(node) = from
         && !snapshot.nodes.iter().any(|n| n.id == node && n.kind == super::model::NodeKind::Trigger)
     {

@@ -294,6 +294,18 @@ export function GroupAvatar({ members, size = 40, animated = true }: { members: 
   return <AvatarCluster items={members} size={size} keyOf={(bot) => bot.id} cell={(bot, side) => <BotAvatar bot={bot} size={side} animated={animated} />} />
 }
 
+/** The bots in a thread, side by side and each tucked under the next; past `max` the last place counts the rest (+N). */
+export function AvatarStack({ bots, size = 16, max = 3 }: { bots: Bot[]; size?: number; max?: number }) {
+  const shown = bots.length > max ? bots.slice(0, max - 1) : bots
+  const rest = bots.length - shown.length
+  return (
+    <span aria-hidden className="avatar-stack" style={{ '--avatar-stack-overlap': `${-size * 0.3}px` } as CSSProperties}>
+      {shown.map((bot) => <span key={bot.id} className="avatar-stack-face"><BotAvatar bot={bot} size={size} animated={false} /></span>)}
+      {rest > 0 ? <span className="avatar-stack-face avatar-stack-more" style={{ width: size, height: size, fontSize: size * 0.45 }}>+{rest}</span> : null}
+    </span>
+  )
+}
+
 /** A bot's character, or a group's members (Android `BotAvatar`). */
 export function BotOrGroupAvatar({ bot, members = [], size = 44, animated = true }: { bot: Bot; members?: Bot[]; size?: number; animated?: boolean }) {
   return isGroup(bot) && !bot.customIcon ? <GroupAvatar members={members} size={size} animated={animated} /> : <BotAvatar bot={bot} size={size} animated={animated} />

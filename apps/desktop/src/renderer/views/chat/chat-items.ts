@@ -59,6 +59,11 @@ export const callLength = (seconds?: number) =>
 
 export const relativeTime = {
   time: (ms: number) => time.format(new Date(ms)),
+  /** A message's own time, at its foot: 3:27 PM today, Sep 16 9:02 AM before it. */
+  message(ms: number, now = new Date()) {
+    const date = new Date(ms)
+    return sameDay(date, now) ? time.format(date) : `${monthDay.format(date)} ${time.format(date)}`
+  },
   /** Chat separator: Today 3:27 AM · Yesterday 5:20 PM · Sep 16 9:02 AM */
   separator(ms: number, tr: (text: string) => string = (text) => text) {
     const date = new Date(ms)

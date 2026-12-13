@@ -2977,5 +2977,17 @@
   "Never used": "從未使用",
   "Last used {date}": "上次使用 {date}",
   "Programs on this computer use them on Codync's local API. A token never changes a bot's permissions, model or tools.": "這台電腦上的程式用它們存取 Codync 的本機 API。權杖絕不會變更機器人的權限、模型或工具。",
-  "Read only reads; Edit bots also changes bots and routines and sends messages; Admin also deletes, imports and changes settings.": "唯讀僅讀取；編輯機器人還可變更機器人和例行任務並傳送訊息；管理員還可刪除、匯入和變更設定。"
+  "Read only reads; Edit bots also changes bots and routines and sends messages; Admin also deletes, imports and changes settings.": "唯讀僅讀取；編輯機器人還可變更機器人和例行任務並傳送訊息；管理員還可刪除、匯入和變更設定。",
+  "Manual with prompt": "手動並附提示",
+  "With prompt": "附提示",
+  "Run with a prompt": "附提示執行",
+  "What should this run work on?": "這次執行要做什麼？",
+  "Message times": "訊息時間",
+  "On hover": "游標停留時",
+  "All sources": "所有來源",
+  "Skills & MCP servers": "技能與 MCP 伺服器",
+  "Plugin: {name}": "外掛：{name}",
+  "Project: {path}": "專案：{path}",
+  "Status unknown": "狀態未知",
+  "Couldn't load what the agents can use.": "無法載入代理可用的內容。"
 }

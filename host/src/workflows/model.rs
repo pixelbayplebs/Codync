@@ -71,6 +71,8 @@ impl Branch {
 #[serde(rename_all = "camelCase")]
 pub enum TriggerKind {
     Manual,
+    /// Manual, and the run starts from a prompt (text and files) the person writes in a sheet.
+    ManualWithPrompt,
     Schedule,
     Webhook,
 }
@@ -79,6 +81,7 @@ impl TriggerKind {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Manual => "manual",
+            Self::ManualWithPrompt => "manualWithPrompt",
             Self::Schedule => "schedule",
             Self::Webhook => "webhook",
         }
@@ -87,6 +90,7 @@ impl TriggerKind {
     pub fn parse(raw: &str) -> Option<Self> {
         match raw {
             "manual" => Some(Self::Manual),
+            "manualWithPrompt" => Some(Self::ManualWithPrompt),
             "schedule" => Some(Self::Schedule),
             "webhook" => Some(Self::Webhook),
             _ => None,
@@ -317,4 +321,27 @@ pub fn default_graph() -> Graph {
 
 pub fn field_str<'a>(fields: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
     fields.get(key).and_then(Value::as_str)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_manual_trigger_with_a_prompt_is_its_own_mode() {
+        assert_eq!(TriggerKind::parse("manualWithPrompt"), Some(TriggerKind::ManualWithPrompt));
+        assert_eq!(TriggerKind::ManualWithPrompt.as_str(), "manualWithPrompt");
+        assert_eq!(serde_json::to_value(TriggerKind::ManualWithPrompt).unwrap(), "manualWithPrompt");
+        assert_eq!(TriggerKind::parse("manual"), Some(TriggerKind::Manual), "a plain manual trigger stays manual");
+    }
+
+    #[test]
+    fn a_graph_saved_before_prompts_loads_unchanged() {
+        let raw = include_str!("../../tests/fixtures/workflow-graph.json");
+        let graph: Graph = serde_json::from_str(raw).unwrap();
+        let again: Graph = serde_json::from_value(serde_json::to_value(&graph).unwrap()).unwrap();
+        assert_eq!(graph, again);
+        let trigger = graph.nodes.iter().find(|n| n.kind == NodeKind::Trigger).unwrap();
+        assert_eq!(field_str(&trigger.fields, "trigger").and_then(TriggerKind::parse), Some(TriggerKind::Manual));
+    }
 }

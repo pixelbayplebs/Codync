@@ -51,8 +51,8 @@ export interface HostTransport {
   /** How it reaches the host, shown in the chat header. */
   readonly route?: HostRoute
   call(method: string, body: unknown, timeoutMs: number): Promise<unknown>
-  /** Each element is one event's JSON (what SSE puts after `data:`). */
-  stream(path: string, onData: (line: string) => void, onEnd: (error: HostError | null) => void): () => void
+  /** Each element is one event's JSON (what SSE puts after `data:`). `onBacklog`: see `drained`. */
+  stream(path: string, onData: (line: string) => void, onEnd: (error: HostError | null) => void, onBacklog?: (size: number) => void): () => void
   /** Each presence the relay tells of the computer, through the relay only. */
   onPresence?(cb: (presence: RelayPresence) => void): () => void
 }
@@ -74,10 +74,10 @@ export class LoopbackTransport implements HostTransport {
     }
   }
 
-  stream(path: string, onData: (line: string) => void, onEnd: (error: HostError | null) => void) {
-    return window.codync.host.stream(`${this.baseURL}${path}`, this.token, onData, (error) =>
-      onEnd(error ? new HostError(error.status, error.message) : null),
-    )
+  stream(path: string, onData: (line: string) => void, onEnd: (error: HostError | null) => void, onBacklog?: (size: number) => void) {
+    return drained((data, end) => window.codync.host.stream(`${this.baseURL}${path}`, this.token, data, (error) =>
+      end(error ? new HostError(error.status, error.message) : null),
+    ), onData, onEnd, onBacklog)
   }
 }
 
@@ -112,8 +112,8 @@ export class ChannelTransport implements HostTransport {
     }
   }
 
-  stream(path: string, onData: (line: string) => void, onEnd: (error: HostError | null) => void) {
-    return window.codync.channel.stream(this.computerId, this.signKey, path, onData, (error) => onEnd(error ? channelError(error) : null))
+  stream(path: string, onData: (line: string) => void, onEnd: (error: HostError | null) => void, onBacklog?: (size: number) => void) {
+    return drained((data, end) => window.codync.channel.stream(this.computerId, this.signKey, path, data, (error) => end(error ? channelError(error) : null)), onData, onEnd, onBacklog)
   }
 
   onPresence(cb: (presence: RelayPresence) => void) {
@@ -268,6 +268,50 @@ export function parseEvent(line: string): HostEvent | null {
   }
 }
 
+/** How long one drain of queued events may hold the main thread before it yields. */
+const DRAIN_BUDGET_MS = 12
+/** Events waiting at one drain that count as a backlog for analytics (`desktop_event_backlog`). */
+const BACKLOG = 200
+
+type Stream = (onData: (line: string) => void, onEnd: (error: HostError | null) => void) => () => void
+
+/**
+ * `open` with its lines applied in drains rather than one by one. The main process sends each line as its own IPC
+ * task; applied alone, every one notifies the store and re-renders the views, so a backlog (a window back from the
+ * background) froze the window for as many renders as it had events. A drain applies what is queued in one task,
+ * so the store notifies once; past `DRAIN_BUDGET_MS` it yields to input and paint and goes on in the next task.
+ */
+export function drained(open: Stream, onData: (line: string) => void, onEnd: (error: HostError | null) => void, onBacklog?: (size: number) => void) {
+  const queue: string[] = []
+  let ended: { error: HostError | null } | null = null
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let closed = false
+  /** The last drain left events behind: this drain goes on with the backlog it already reported. */
+  let carried = false
+  const drain = () => {
+    timer = null
+    if (!carried && queue.length >= BACKLOG) onBacklog?.(queue.length)
+    const until = performance.now() + DRAIN_BUDGET_MS
+    let done = 0
+    while (done < queue.length && !closed) {
+      // A throwing event is dropped and reported (window `error`, as an uncaught throw per line was), not left at the head.
+      try { onData(queue[done++]) } catch (error) { reportError(error) }
+      if (done < queue.length && performance.now() > until) break
+    }
+    queue.splice(0, done)
+    carried = queue.length > 0
+    if (carried && !closed) return schedule()
+    if (ended && !closed) onEnd(ended.error)
+  }
+  const schedule = () => { if (!timer) timer = setTimeout(drain, 0) }
+  const close = open((line) => { queue.push(line); schedule() }, (error) => { ended = { error }; schedule() })
+  return () => {
+    closed = true
+    if (timer) clearTimeout(timer)
+    close()
+  }
+}
+
 /** Typed host calls (host/src/api/); anything else goes through `call`. */
 export class HostClient {
   readFile(entryId: string, fileId: string, offset: number): Promise<{ data: string; size: number }> {
@@ -293,12 +337,13 @@ export class HostClient {
   }
 
   /** Catch-up since `since`, then live updates. */
-  events(since: number, client: string, onEvent: (e: HostEvent) => void, onEnd: (error: HostError | null) => void) {
+  /** `onBacklog`: at least `BACKLOG` events were waiting (the window was busy or held back), with how many; once per backlog. */
+  events(since: number, client: string, onEvent: (e: HostEvent) => void, onEnd: (error: HostError | null) => void, onBacklog?: (size: number) => void) {
     const query = new URLSearchParams({ since: String(since), client })
     return this.transport.stream(`/events?${query}`, (line) => {
       // One this app has no use for still counts toward the catch-up `hello` announced.
       onEvent(parseEvent(line) ?? { type: 'skipped' })
-    }, onEnd)
+    }, onEnd, onBacklog)
   }
 
   hello() {
@@ -329,10 +374,15 @@ export class HostClient {
   /** One file for a message, in chunks: to `botId`'s chat, or with `taskId` to the thread of that task of the bot's;
    *  with no `botId` (''), for a thread starting without a bot. */
   async upload(botId: string, uploadId: string, name: string, data: Uint8Array, taskId?: string) {
+    return this.uploadTo({ ...(botId ? { botId } : {}), ...(taskId ? { taskId } : {}) }, uploadId, name, data)
+  }
+
+  /** One file, in chunks, for whatever `owner` names: a bot's chat or thread, or a workflow's prompted run (`workflowId`). */
+  async uploadTo(owner: { botId?: string; taskId?: string; workflowId?: string }, uploadId: string, name: string, data: Uint8Array) {
     let offset = 0
     do {
       const end = Math.min(offset + HostClient.uploadChunk, data.length)
-      await this.call('upload', { ...(botId ? { botId } : {}), ...(taskId ? { taskId } : {}), uploadId, name, data: toBase64(data.subarray(offset, end)), offset, done: end === data.length }, 60_000)
+      await this.call('upload', { ...owner, uploadId, name, data: toBase64(data.subarray(offset, end)), offset, done: end === data.length }, 60_000)
       offset = end
     } while (offset < data.length)
   }

@@ -10,6 +10,7 @@ import { HStack, VStack } from '../../components/Stack'
 import { Text } from '../../components/Text'
 import { messagePreview } from '../../lib/message-preview'
 import { useTr } from '../../lib/use-language'
+import { prefs, usePref } from '../../lib/prefs'
 import { analytics } from '../../store/analytics'
 import { fill } from '@shared/fill'
 import { avatarColor } from '../../lib/theme'
@@ -237,8 +238,16 @@ export function UserBubble({ entry, reply, rewind }: { entry: Entry; reply?: () 
         {/* Beside the bubble, inside its hover region: showing them never changes the height. */}
         <MessageActions className="leading" visible={hovering} reactions={reactionPick(store, entry)} reply={reply} rewind={rewind} copy={messageCopyItems(store, entry)} />
       </div>
+      <MessageTime entry={entry} hovering={hovering} />
     </div>
   )
+}
+
+/** The message's time at its foot, across the column from it (Settings › Chat › Message times). */
+function MessageTime({ entry, hovering }: { entry: Entry; hovering: boolean }) {
+  const [when] = usePref(prefs.messageTimes)
+  const shown = when === 'always' || hovering
+  return <Text size="caption" tone="tertiary" tabular className={shown ? 'message-time shown' : 'message-time'} aria-hidden={!shown}>{relativeTime.message(entry.createdAt)}</Text>
 }
 
 function UserStatus({ entry, hovering }: { entry: Entry; hovering: boolean }) {
@@ -306,6 +315,7 @@ export function AgentBubble({ entry, openTrace, reply, openArtifact, plain = fal
         {reactions ? <MessageActions className="trailing" visible={hovering} reactions={reactions} reply={reply} trace={openTrace} copy={messageCopyItems(store, entry)} /> : null}
       </div>
       <ThreadLine entry={entry} />
+      {plain ? null : <MessageTime entry={entry} hovering={hovering} />}
     </div>
   )
 }

@@ -357,7 +357,17 @@ impl Actor {
                     match crate::workflows::agent_begin(&self.hub, &id) {
                         Ok(Some(prepared)) => {
                             self.routine_deadline = Some(Instant::now() + prepared.timeout);
-                            let result = self.start_turn(prepared.lane, &[], &prepared.prompt, false, done_tx).await;
+                            let copies = prepared.copies;
+                            // A prompted run's files go into this bot's uploads first, where its prompt says they are.
+                            let copied =
+                                tokio::task::spawn_blocking(move || crate::workflows::agent_copy_files(&copies))
+                                    .await
+                                    .map_err(anyhow::Error::from)
+                                    .and_then(|copied| copied);
+                            let result = match copied {
+                                Ok(()) => self.start_turn(prepared.lane, &[], &prepared.prompt, false, done_tx).await,
+                                Err(error) => Err(error),
+                            };
                             if let Err(error) = result {
                                 self.routine_deadline = None;
                                 self.hub.workflows.finish(&self.hub, &id, None, Some(&format!("{error:#}")), false);

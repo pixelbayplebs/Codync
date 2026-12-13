@@ -2977,5 +2977,17 @@
   "Never used": "Nie verwendet",
   "Last used {date}": "Zuletzt verwendet {date}",
   "Programs on this computer use them on Codync's local API. A token never changes a bot's permissions, model or tools.": "Programme auf diesem Computer nutzen sie für die lokale API von Codync. Ein Token ändert nie die Berechtigungen, das Modell oder die Werkzeuge eines Bots.",
-  "Read only reads; Edit bots also changes bots and routines and sends messages; Admin also deletes, imports and changes settings.": "Nur lesen liest; Bots bearbeiten ändert auch Bots und Routinen und sendet Nachrichten; Admin löscht, importiert und ändert auch Einstellungen."
+  "Read only reads; Edit bots also changes bots and routines and sends messages; Admin also deletes, imports and changes settings.": "Nur lesen liest; Bots bearbeiten ändert auch Bots und Routinen und sendet Nachrichten; Admin löscht, importiert und ändert auch Einstellungen.",
+  "Manual with prompt": "Manuell mit Prompt",
+  "With prompt": "Mit Prompt",
+  "Run with a prompt": "Mit Prompt ausführen",
+  "What should this run work on?": "Woran soll dieser Lauf arbeiten?",
+  "Message times": "Nachrichtenzeiten",
+  "On hover": "Beim Überfahren",
+  "All sources": "Alle Quellen",
+  "Skills & MCP servers": "Skills & MCP-Server",
+  "Plugin: {name}": "Plugin: {name}",
+  "Project: {path}": "Projekt: {path}",
+  "Status unknown": "Status unbekannt",
+  "Couldn't load what the agents can use.": "Was die Agents nutzen können, konnte nicht geladen werden."
 }

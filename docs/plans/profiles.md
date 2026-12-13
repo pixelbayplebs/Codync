@@ -110,6 +110,10 @@ works. Suspects: Chromium's native occlusion on Windows (`backgroundThrottling` 
 is not disabled), or tag-work.ps1 poking the window every 2 s. Fix in `apps/desktop/src/main/index.ts`. Profiling: the
 app honours `CODYNC_REMOTE_DEBUG=<port>` (`index.ts:59`).
 
+Built: native occlusion is off on Windows (`index.ts`), background throttling is off for the chat window
+only (`webPreferences(…, 'live')` in `main/headless.ts`; the island and the pairing window stay throttled), and the events stream applies queued lines in time-boxed drains (`HostClient.events`), so a
+backlog after alt-tab re-renders once per drain instead of once per event (`store/event-backlog.test.ts`).
+
 ## Decisions (2026-12-11)
 
 1. **Chats are per profile.**

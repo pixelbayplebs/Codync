@@ -292,6 +292,10 @@ pub enum Reported {
     ChannelVersionRefused {
         needs: VersionNeeds,
     },
+    /// The desktop's events stream found a backlog of events waiting at once, and about how many.
+    DesktopEventBacklog {
+        size: BacklogSize,
+    },
     /// The Bots list's Hidden section was unfolded (`open`) or folded, on this device.
     HiddenSectionToggled {
         open: bool,
@@ -857,6 +861,19 @@ pub enum NeedsYouTarget {
     Other,
 }
 
+/// How many events waited at one drain of the desktop's events stream.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BacklogSize {
+    #[serde(rename = "200+")]
+    Hundreds,
+    #[serde(rename = "500+")]
+    Many,
+    #[serde(rename = "2000+")]
+    Thousands,
+    #[serde(other, rename = "other")]
+    Other,
+}
+
 /// Which side has to update after a refused handshake.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1121,6 +1138,7 @@ mod tests {
                 json!({"event": "channel_version_refused", "app": "desktop", "needs": "host"}),
                 Event::ChannelVersionRefused,
             ),
+            (json!({"event": "desktop_event_backlog", "app": "desktop", "size": "500+"}), Event::DesktopEventBacklog),
             (json!({"event": "hidden_section_toggled", "app": "desktop", "open": true}), Event::HiddenSectionToggled),
             (json!({"event": "bot_unhidden", "app": "tui", "source": "palette"}), Event::BotUnhidden),
             (json!({"event": "skill_chip_removed", "app": "tui", "place": "text"}), Event::SkillChipRemoved),

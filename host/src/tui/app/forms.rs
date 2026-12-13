@@ -47,6 +47,8 @@ impl App {
             backend: b.backend.clone(),
             login_profile: b.login_profile.clone(),
             model: Editor::with(b.model.as_deref().unwrap_or_default()),
+            // The saved id isn't a search: the arrows start from every model.
+            model_query: Some(String::new()),
             model_options: (b.model.clone().unwrap_or_default(), b.model_options.clone()),
             fast: b.fast_mode,
             fallbacks: b.fallbacks.clone(),
@@ -197,8 +199,11 @@ impl App {
             KeyCode::Left | KeyCode::Right if field == Field::Model => {
                 let d: isize = if k.code == KeyCode::Left { -1 } else { 1 };
                 self.want_models(&f.backend, f.login_profile.as_deref());
-                if let Some(m) = self.cycle_model(&f.backend, f.login_profile.as_deref(), f.model.text.trim(), d) {
+                let query = f.model_search().to_owned();
+                let login = f.login_profile.as_deref();
+                if let Some(m) = self.cycle_matching_model(&f.backend, login, f.model.text.trim(), &query, d) {
                     f.model = Editor::with(&m);
+                    f.model_query = Some(query);
                 }
             }
             KeyCode::Char('c') if field == Field::ThreadAgent => self.cycle_thread_login(&mut f),
@@ -351,6 +356,10 @@ impl App {
                 };
                 if let Some(ed) = ed {
                     ed.key(k);
+                }
+                // Typing in the model field searches it again.
+                if field == Field::Model {
+                    f.model_query = None;
                 }
             }
         }
@@ -522,6 +531,62 @@ impl Form {
 mod tests {
     use super::super::{AgentModel, Bot, test_app};
     use super::*;
+
+    #[tokio::test]
+    async fn typing_in_the_model_field_filters_what_the_arrows_pick() {
+        fn press(app: &mut App, f: Box<Form>, code: KeyCode) -> Box<Form> {
+            match app.form_key(f, KeyEvent::from(code)) {
+                Some(Overlay::Form(f)) => f,
+                _ => panic!("the editor stays"),
+            }
+        }
+        fn typed(app: &mut App, f: Box<Form>, text: &str) -> Box<Form> {
+            let f = (0..f.model.text.chars().count()).fold(f, |f, _| press(app, f, KeyCode::Backspace));
+            text.chars().fold(f, |f, c| press(app, f, KeyCode::Char(c)))
+        }
+        let mut app = test_app();
+        let models =
+            ["anthropic/claude-sonnet-4-5:Sonnet 4.5", "anthropic/claude-opus-4-5:Opus 4.5", "openai/gpt-5:GPT-5"];
+        let list = models.iter().filter_map(|m| {
+            let (id, name) = m.split_once(':').expect("id:name");
+            AgentModel::parse(&json!({"id": id, "name": name}))
+        });
+        app.models.insert(("claude".into(), None), Some(list.collect()));
+        app.bots.insert("b".into(), Bot::parse(&json!({"id": "b", "backend": "claude"})).expect("a bot"));
+        app.selected = Some("b".into());
+        app.edit_bot();
+        let Some(Overlay::Form(mut f)) = app.overlays.pop() else { panic!("the editor opens") };
+        f.field = FIELDS.iter().position(|x| *x == Field::Model).expect("the model field");
+        assert_eq!(f.model_search(), "", "a picker opens with nothing typed");
+        let f = typed(&mut app, f, "CLAUDE");
+        assert_eq!(f.model_search(), "CLAUDE");
+        let f = press(&mut app, f, KeyCode::Right);
+        assert_eq!(f.model.text, "anthropic/claude-sonnet-4-5", "the first match, by its id in any case");
+        let f = press(&mut app, f, KeyCode::Right);
+        assert_eq!(f.model.text, "anthropic/claude-opus-4-5");
+        let f = press(&mut app, f, KeyCode::Right);
+        assert_eq!(f.model.text, "anthropic/claude-sonnet-4-5", "GPT-5 doesn't match: round to the first again");
+        assert_eq!(f.model_search(), "CLAUDE", "picking keeps the search");
+        let f = typed(&mut app, f, "gpt");
+        let f = press(&mut app, f, KeyCode::Left);
+        assert_eq!(f.model.text, "openai/gpt-5", "by name");
+        assert_eq!(app.model_matches(&f), Some((1, 3)), "the hint counts the matches");
+        let f = typed(&mut app, f, "zzz");
+        let f = press(&mut app, f, KeyCode::Right);
+        assert_eq!(f.model.text, "zzz", "nothing matches: what is typed stays, as a model id");
+        assert_eq!(app.model_matches(&f), Some((0, 3)));
+    }
+
+    #[tokio::test]
+    async fn cycling_from_a_model_not_in_the_list_goes_to_the_first_or_last_model() {
+        let mut app = test_app();
+        let list = ["a", "b", "c"].iter().filter_map(|id| AgentModel::parse(&json!({"id": id, "name": id})));
+        app.models.insert(("claude".into(), None), Some(list.collect()));
+        assert_eq!(app.cycle_model("claude", None, "gone", 1).as_deref(), Some("a"), "→: the first model");
+        assert_eq!(app.cycle_model("claude", None, "gone", -1).as_deref(), Some("c"), "←: the last model");
+        assert_eq!(app.cycle_model("claude", None, "c", 1).as_deref(), Some(""), "past the last: default");
+        assert_eq!(app.cycle_model("claude", None, "", 1).as_deref(), Some("a"));
+    }
 
     #[tokio::test]
     async fn a_brake_turns_on_with_space_and_steps_its_percent_within_the_hosts_range() {

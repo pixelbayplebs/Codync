@@ -586,7 +586,8 @@ fn sync_trigger(
     tx.execute(
         "INSERT INTO workflow_triggers(workflow_id, node_id, kind, timezone, schedule_json, next_due_at, updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7)
          ON CONFLICT(workflow_id, node_id) DO UPDATE SET kind=?3, timezone=?4, schedule_json=?5, next_due_at=?6, updated_at=?7",
-        params![id, node.id, kind.as_str(), zone, schedule, due, now],
+        // The table's check knows manual, schedule and webhook; a prompted trigger is manual there (the node keeps its mode).
+        params![id, node.id, if kind == TriggerKind::ManualWithPrompt { "manual" } else { kind.as_str() }, zone, schedule, due, now],
     )?;
     if kind == TriggerKind::Webhook {
         let exists: i64 = tx.query_row(

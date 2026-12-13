@@ -28,6 +28,25 @@ pub const SCHEMA: i64 = 16;
 /// 15: Slow down near usage limit goes off for every bot (see [`slow_near_limit_off`]).
 /// 16: a bot's Approvals (`permission`) give way to its agent's mode alone (see [`approvals_to_modes`]).
 fn migrate(c: &Connection) -> Result<()> {
+    migrate_numbered(c)?;
+    ensure_run_attachments(c)
+}
+
+/// The files a prompted workflow run started with (`workflow_runs.attachments`, JSON). Checked on every start rather
+/// than numbered, so it never takes a schema number another branch also uses; adding a column changes no row.
+fn ensure_run_attachments(c: &Connection) -> Result<()> {
+    let has: bool = c.query_row(
+        "SELECT count(*) > 0 FROM pragma_table_info('workflow_runs') WHERE name = 'attachments'",
+        [],
+        |r| r.get(0),
+    )?;
+    if !has {
+        c.execute_batch("ALTER TABLE workflow_runs ADD COLUMN attachments TEXT;")?;
+    }
+    Ok(())
+}
+
+fn migrate_numbered(c: &Connection) -> Result<()> {
     let version: i64 =
         c.query_row("SELECT CAST(v AS INTEGER) FROM kv WHERE k = 'schema'", [], |r| r.get(0)).optional()?.unwrap_or(0);
     if version >= SCHEMA {
