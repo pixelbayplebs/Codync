@@ -32,7 +32,7 @@ standing instructions: it doesn't share your conversation. The user may approve 
 when they deny one, don't retry it unasked. Deleting bots is the user's.";
 
 /// The setup a manager sets, by wire name, with its label on approval cards and notices.
-const FIELDS: [(&str, &str); 12] = [
+const FIELDS: [(&str, &str); 13] = [
     ("name", "Name"),
     ("backend", "Agent"),
     ("model", "Model"),
@@ -41,6 +41,7 @@ const FIELDS: [(&str, &str); 12] = [
     ("cwd", "Project"),
     ("mode", "Mode"),
     ("manageTeam", "Manage the team"),
+    ("reportsTo", "Reports to"),
     ("avatarColor", "Color"),
     ("avatarShape", "Shape"),
     ("hidden", "Hidden"),
@@ -70,6 +71,7 @@ pub fn tools() -> Value {
         "model": {"type": "string", "description": "The agent's model id, as list_team shows bots using it; empty for the agent's default."},
         "modelOptions": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The model's settings by id, as list_team shows them (Claude's effort, Codex's reasoning_effort…), each one of the values the agent lists for that model. Replaces them all; empty for the model's defaults."},
         "fallbacks": {"type": "array", "items": {"type": "object", "properties": {"agent": {"type": "string"}, "model": {"type": "string"}}, "required": ["agent"]}, "description": "Up to 3 agents, in order, that carry on when the bot's own can't answer (out of usage, rate limited, signed out); an agent comes again, the bot's own included, only on another model. Replaces the list; empty removes it."},
+        "reportsTo": {"type": "string", "description": "The id (from list_team) of the bot it reports to: while answering that bot's request it may hand parts on to the bots that report to it. Empty for no one. Refused when it would name the bot itself or make a loop."},
         "avatarColor": {"type": "string", "enum": AVATAR_COLORS},
         "avatarShape": {"type": "string", "enum": AVATAR_SHAPES},
         "routines": {"type": "array", "items": {"type": "object"}, "description": "Routines to save for the bot, each as save_routine takes it (name, instruction, triggers, optionally enabled and timeoutSeconds). One with an id from list_team replaces that routine."},
@@ -320,6 +322,7 @@ fn fields(cfg: &BotConfig) -> Value {
         "id": cfg.id, "name": cfg.name, "instructions": cfg.description, "agent": cfg.backend, "model": cfg.model,
         "modelOptions": cfg.model_options, "fallbacks": crate::chat::fallbacks::wire(&cfg.fallbacks), "avatarColor": cfg.avatar_color, "avatarShape": cfg.avatar_shape,
         "projects": cfg.projects, "hidden": cfg.hidden, "mode": cfg.mode, "manageTeam": cfg.manage_team, "createdBy": cfg.created_by,
+        "reportsTo": cfg.reports_to,
     })
 }
 
@@ -354,6 +357,9 @@ fn setup_patch(args: &Value, fallbacks: &[crate::store::Fallback]) -> Result<Map
             "fallbacks".into(),
             serde_json::to_value(crate::chat::fallbacks::parse(&args["fallbacks"], fallbacks)?)?,
         );
+    }
+    if let Some(boss) = text(args, "reportsTo")? {
+        patch.insert("reportsTo".into(), if boss.is_empty() { Value::Null } else { boss.into() });
     }
     for (key, allowed) in [("avatarColor", &AVATAR_COLORS[..]), ("avatarShape", &AVATAR_SHAPES[..])] {
         if let Some(value) = text(args, key)? {
@@ -445,6 +451,10 @@ fn describe(store: &crate::store::Store, fields: &Map<String, Value>, routines: 
                     let list: Vec<crate::store::Fallback> = serde_json::from_value(list.clone()).unwrap_or_default();
                     crate::chat::fallbacks::describe(store, &list)
                 }
+                Value::String(boss) if *key == "reportsTo" => {
+                    store.bot(boss).ok().flatten().map_or_else(|| boss.clone(), |row| row.config.name)
+                }
+                Value::Null if *key == "reportsTo" => "no one".to_owned(),
                 Value::Object(options) if options.is_empty() => "default".to_owned(),
                 Value::Object(options) => options
                     .iter()

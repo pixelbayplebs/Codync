@@ -287,6 +287,8 @@ pub enum Field {
     Notify,
     Computer,
     Team,
+    /// Whom it reports to (`reportsTo`): ←→ through no one and the other bots; only on a host that has it.
+    ReportsTo,
     Network,
     Assistants,
     Color,
@@ -295,7 +297,7 @@ pub enum Field {
     Skills,
 }
 
-pub const FIELDS: [Field; 41] = [
+pub const FIELDS: [Field; 42] = [
     Field::Name,
     Field::Instructions,
     Field::Agent,
@@ -335,6 +337,7 @@ pub const FIELDS: [Field; 41] = [
     Field::Notify,
     Field::Computer,
     Field::Team,
+    Field::ReportsTo,
     Field::Network,
     Field::Assistants,
     Field::Color,
@@ -397,6 +400,9 @@ pub struct Form {
     pub computer: bool,
     /// `None`: the host has no Manage the team.
     pub manage_team: Option<bool>,
+    /// The bot it reports to, inner `None` for no one; `None`: the host has no team structure.
+    #[expect(clippy::option_option, reason = "outer: the host has the field at all; inner: whom it names")]
+    pub reports_to: Option<Option<String>>,
     /// `None`: the host has no per-bot network switches.
     pub offered_to_network: Option<bool>,
     pub reachable_by_assistants: Option<bool>,

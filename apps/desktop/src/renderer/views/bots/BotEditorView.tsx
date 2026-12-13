@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fastModeRefusal, fastModeShown } from '@shared/fast-mode'
 import { restLine, restOf, withBackend, withThreadBackend, withThreadSettings } from '@shared/fallbacks'
-import { draftOf, type Bot, type BotDraft, type CompactionThreshold } from '@shared/models'
+import { draftOf, reportsToOptions, type Bot, type BotDraft, type CompactionThreshold } from '@shared/models'
 import { DEFAULT_THREADS, MAX_THREADS, threadsOfStep, threadsStep, UNLIMITED_STEP } from '@shared/work'
 import { CharacterAvatar } from '../../components/Avatar'
-import { CardSection, DropdownMenu, IconButton, Pill, Spinner, Stepper, ValueRow } from '../../components/Controls'
+import { CardSection, ChoicePicker, DropdownMenu, IconButton, Pill, Spinner, Stepper, ValueRow } from '../../components/Controls'
 import { Icon } from '../../components/Icon'
 import { AnchoredPanel } from '../../components/Menu'
 import { ModalHeader, Sheet, SheetPage, useDismiss } from '../../components/Overlay'
@@ -325,6 +325,15 @@ function BotSettingsForm({ draft, onChange, error, plugins, inspector = false }:
               on={draft.manageTeam ?? false}
               onChange={(on) => set('manageTeam', on)}
             />
+          ) : null}
+          {draft.reportsTo !== undefined ? (
+            <ValueRow label="Reports to" detail="Its requests come from this bot, which may hand it parts of its own.">
+              <ChoicePicker
+                selection={draft.reportsTo ?? ''}
+                options={reportsToOptions(store.bots.values(), draft.id)}
+                onChange={(id) => set('reportsTo', id || null)}
+              />
+            </ValueRow>
           ) : null}
           {/* Each only where it applies: the computer is in a network, cloud assistants are on. */}
           {draft.offeredToNetwork !== undefined && store.network?.joined ? (

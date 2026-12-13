@@ -115,6 +115,14 @@ The **Network** page on every app lists the sessions on the computer. Each shows
 
 Sessions aren't offered to your other computers unless a rule under the network allows a sender to reach that session's address by name (**Allow**, naming the address; a rule for any agent doesn't count). On the desktop or in the terminal UI, pick the session as the rule's **To bot**. A session reads its own mail, so a rule for it can only allow or deny. An agent that doesn't tell the server which session it is gets an address that lasts only while it runs. Listings mark it temporary, and the Network page leaves it out.
 
+## Who reports to whom
+
+A bot can **report to** another bot, so your team has a structure: a project manager with the developers and reviewers under it. Set it in the bot's settings, **Reports to**, next to Manage the team (desktop app), or the **Reports to** row of the terminal UI's settings form (←→). A manager bot can set it too. Codync refuses a bot reporting to itself, to a bot that isn't there, or a loop (A reports to B, which reports to A).
+
+A bot that reports to another works on its requests in a worktree per thread, up to 3 at once, so they don't wait behind each other. You can change both in its settings.
+
+When a bot answers another bot's request, it can hand parts of it to the bots that report to it (and only to them). Its thread then shows **Waiting for its team**. Once all their results are back, it looks them over in one turn, may send a fix back down, and only then answers the bot that asked. It sends work down at most 3 times per request (the bot's `maxDelegationRounds`). The wait survives a restart of Codync. Over the thread's message box, **Team** lists each bot it asked and how its part goes (Requested, Working, Waiting for its team, Answered, Failed).
+
 ## Manage the team
 
 A bot with **Manage the team** on can set up the team for you: list your bots, create new ones and change their setup. Use it for a lead bot that hires the specialists a project needs.

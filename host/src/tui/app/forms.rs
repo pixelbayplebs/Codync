@@ -77,6 +77,7 @@ impl App {
             notify: b.notify,
             computer: b.computer,
             manage_team: b.manage_team,
+            reports_to: b.reports_to.clone(),
             offered_to_network: b.offered_to_network,
             reachable_by_assistants: b.reachable_by_assistants,
             compaction: b.compaction,
@@ -231,6 +232,7 @@ impl App {
                         | Field::Notify
                         | Field::Computer
                         | Field::Team
+                        | Field::ReportsTo
                         | Field::Network
                         | Field::Assistants
                         | Field::Color
@@ -304,6 +306,7 @@ impl App {
                     Field::Notify => f.notify = !f.notify,
                     Field::Computer => f.computer = !f.computer,
                     Field::Team => f.manage_team = f.manage_team.map(|on| !on),
+                    Field::ReportsTo if !space => self.cycle_reports_to(&mut f, d),
                     Field::Network => f.offered_to_network = f.offered_to_network.map(|on| !on),
                     Field::Assistants => f.reachable_by_assistants = f.reachable_by_assistants.map(|on| !on),
                     Field::Color if !space => f.color = cycle(f.color, d, COLORS.len()),
@@ -396,6 +399,20 @@ impl App {
         v.sort_by_key(|b| !b["installed"].as_bool().unwrap_or(false));
         v.iter().filter_map(|b| b["id"].as_str().map(str::to_owned)).collect()
     }
+
+    /// Whom the bot of `f` may report to, in roster order: no one (`None`) first, then the other bots. The host refuses
+    /// a loop.
+    pub(in crate::tui) fn reports_to_choices(&self, f: &Form) -> Vec<Option<&super::Bot>> {
+        let others = self.roster().into_iter().chain(self.hidden_bots()).filter(|b| !b.group && b.id != f.bot_id);
+        std::iter::once(None).chain(others.map(Some)).collect()
+    }
+
+    fn cycle_reports_to(&self, f: &mut Form, d: isize) {
+        let Some(boss) = &f.reports_to else { return };
+        let choices = self.reports_to_choices(f);
+        let at = choices.iter().position(|c| c.map(|b| &b.id) == boss.as_ref()).unwrap_or(0);
+        f.reports_to = Some(choices[cycle(at, d, choices.len())].map(|b| b.id.clone()));
+    }
 }
 
 impl Form {
@@ -445,6 +462,10 @@ impl Form {
             if let Some(shared) = &self.shared_folders {
                 fields.insert("sharedFolders".into(), json!(shared));
             }
+        }
+        // Only to a host with the team structure; an empty id is no one.
+        if let Some(boss) = &self.reports_to {
+            body["reportsTo"] = json!(boss.as_deref().unwrap_or_default());
         }
         // Only to a host that has Thread settings.
         if self.has_thread_settings {
@@ -639,6 +660,37 @@ mod tests {
             Some(Limit { on: true, at: 100 }),
             "stops at the top"
         );
+    }
+
+    #[tokio::test]
+    async fn whom_a_bot_reports_to_steps_through_the_other_bots_and_an_older_host_has_no_field() {
+        let mut app = test_app();
+        for bot in [
+            json!({"id": "dev", "name": "Dev", "backend": "claude", "maxDelegationRounds": 3}),
+            json!({"id": "pm", "name": "PM", "backend": "claude"}),
+            json!({"id": "desk", "name": "Desk", "kind": "group"}),
+        ] {
+            let parsed = Bot::parse(&bot).expect("a bot");
+            app.bots.insert(parsed.id.clone(), parsed);
+        }
+        app.selected = Some("dev".into());
+        app.edit_bot();
+        let Some(Overlay::Form(mut f)) = app.overlays.pop() else { panic!("the editor opens") };
+        assert!(app.field_shown(&f, Field::ReportsTo));
+        f.field = FIELDS.iter().position(|x| *x == Field::ReportsTo).expect("the field");
+        let mut press = |f, code| match app.form_key(f, KeyEvent::from(code)) {
+            Some(Overlay::Form(f)) => f,
+            _ => panic!("the editor stays"),
+        };
+        let f = press(f, KeyCode::Right);
+        assert_eq!(f.changes(), json!({"reportsTo": "pm"}), "not itself, not a group");
+        let f = press(f, KeyCode::Right);
+        assert_eq!(f.changes(), json!({}), "back to no one");
+
+        app.selected = Some("pm".into());
+        app.edit_bot();
+        let Some(Overlay::Form(f)) = app.overlays.pop() else { panic!("the editor opens") };
+        assert!(!app.field_shown(&f, Field::ReportsTo), "a host without the team structure");
     }
 
     #[tokio::test]

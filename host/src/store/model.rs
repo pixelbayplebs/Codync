@@ -229,6 +229,14 @@ pub struct BotConfig {
     /// `chat::work::worktree`). Only matters where the thread's folder is in a repository.
     #[serde(default)]
     pub worktree_mode: WorktreeMode,
+    /// The bot this one reports to on the team (`reportsTo`, see `hub::reports_to`): while answering that bot's
+    /// request it may hand parts on to the bots that report to it. None: it reports to no one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reports_to: Option<String>,
+    /// How many rounds of handing work down and reviewing what comes back one request may take (`maxDelegationRounds`,
+    /// see `chat::team::delegation`): then its thread reports what it has.
+    #[serde(default = "default_delegation_rounds")]
+    pub max_delegation_rounds: u8,
     /// Near its agent's usage limit the bot runs one thread at a time (`slowNearLimit`, see `chat::work::dispatch`):
     /// off unless the user turns it on; off, it runs up to `max_threads` near the limit too. One of the bot's usage
     /// brakes ([`BRAKE_PERCENTS`]).
@@ -283,6 +291,13 @@ impl WorktreeMode {
 
 /// The most threads a bot may be set to run at once.
 pub const MAX_THREADS: u8 = 6;
+/// The delegation rounds a request may take unless the user changed it, and the most it may be set to.
+pub const DEFAULT_DELEGATION_ROUNDS: u8 = 3;
+pub const MAX_DELEGATION_ROUNDS: u8 = 10;
+
+fn default_delegation_rounds() -> u8 {
+    DEFAULT_DELEGATION_ROUNDS
+}
 /// The threads a bot runs at once unless the user changed it.
 pub const DEFAULT_THREADS: u8 = 3;
 

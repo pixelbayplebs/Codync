@@ -347,7 +347,9 @@ It stays byte-identical until compaction or a new session.
   memory again cost ~540 tokens a change, and was mostly unchanged). That covers edits on the computer, dreaming,
   and what other sessions or bots wrote; a change of the bot's that was put back rides along with why. A revision
   that moved with no file the session sees changed says nothing.
-  - Nothing is sent for what this session learned itself, because the bot already heard it.
+  - Nothing is sent for what this session learned itself, because the bot already heard it, except a feedback note:
+    a changed note in `feedback/` (or `type: feedback`) comes whole, capped per note and in total, to every session
+    including the one that wrote it, since a rule saved mid-turn was otherwise forgotten by the next answer.
 - **Ledger.** It records two numbers per session: the memory revision the opening contains, and the revision deltas
   have delivered up to.
 - **The handoff summary goes in the first user message**, not the opening, because it differs per session.

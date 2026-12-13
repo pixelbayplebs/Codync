@@ -563,13 +563,24 @@ async fn message(hub: &Arc<Hub>, asker: &Asker, args: &Value) -> Result<Value> {
     let back = Back::Assistant { request: request.clone() };
     let mut lifetime = MessageLifetime::new(hub, &request, message, back, &target.name, 1);
     let (source, name) = (asker.id.as_str(), asker.name.as_str());
-    let exchange =
-        Exchange { request: &request, source, target: &target.id, text: message, peer_name: Some(name), hops: None };
+    let exchange = Exchange {
+        request: &request,
+        source,
+        target: &target.id,
+        text: message,
+        peer_name: Some(name),
+        hops: None,
+        thread: None,
+    };
     lifetime.entries.push(exchange.notice(hub, &target.id, &format!("Message from {name}: {message}"), true)?);
     let from = hub.network.handle_of(&target.id).unwrap_or_else(|| target.id.clone());
     let reply = Reply::queued(&asker.id, &asker.mailbox.key, &request, &target.name, &from, message);
     remote::keep_reply(hub, reply)?;
-    lifetime.deliver(&target.id, access, request_prompt(&asker.who, name, access, message))?;
+    lifetime.deliver(
+        &target.id,
+        access,
+        request_prompt(&asker.who, name, access, message, &super::reports(hub, &target.id)),
+    )?;
     Ok(json!({
         "requestId": request, "botId": target.id, "name": target.name, "status": RequestStatus::Queued,
         "note": "Queued. Bots can take minutes: the reply comes to your inbox (check_inbox), with replyTo = this requestId.",

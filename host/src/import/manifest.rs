@@ -54,6 +54,8 @@ pub struct Bot {
     /// The folder copied into its workspace as `imported/`.
     pub files: Option<String>,
     pub section: Option<String>,
+    /// The key of the bot it reports to, set once every bot is made.
+    pub reports_to: Option<String>,
 }
 
 #[derive(Serialize, Debug)]
@@ -104,6 +106,9 @@ struct RawAgent {
     memories: Vec<RawMemory>,
     #[serde(default)]
     files: Option<String>,
+    /// The key of the bot it reports to (Codync's own export).
+    #[serde(default)]
+    reports_to: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -257,6 +262,7 @@ fn bot(archive: &Archive, raw: &Value, now: i64, warnings: &mut Vec<String>) -> 
         memories: memories(raw.memories, &name, warnings),
         files,
         section: None,
+        reports_to: raw.reports_to,
         key,
         name,
     })

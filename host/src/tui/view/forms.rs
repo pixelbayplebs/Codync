@@ -217,6 +217,7 @@ fn field_help(app: &App, f: &Form, agent_name: &str) -> Option<(String, Style)> 
         Field::Team => {
             tr("Let this bot create bots and change any bot's setup, its own included. The bots it creates can too.").into_owned()
         }
+        Field::ReportsTo => tr("Its requests come from this bot, which may hand it parts of its own.").into_owned(),
         Field::Network => tr("Offered to the network: bots on your other computers can see and message this bot.").into_owned(),
         Field::Assistants => {
             tr("Reachable by cloud assistants: ChatGPT or Claude in your Codync account can see and message this bot.")
@@ -292,6 +293,7 @@ pub(super) fn form_view(buf: &mut Buffer, area: Rect, app: &App, f: &Form) {
             Field::Notify => "Notify",
             Field::Computer => "Use computer",
             Field::Team => "Manage team",
+            Field::ReportsTo => "Reports to",
             Field::Network => "Network",
             Field::Assistants => "Assistants",
             Field::Color => "Color",
@@ -620,6 +622,11 @@ pub(super) fn form_view(buf: &mut Buffer, area: Rect, app: &App, f: &Form) {
                 let s = f.manage_team.map_or("Needs a newer Codync host", switch);
                 put(buf, vx, y, vw, s, t.text.patch(base));
             }
+            Field::ReportsTo => {
+                let boss = f.reports_to.as_ref().and_then(|boss| app.bots.get(boss.as_deref()?));
+                let name = boss.map_or_else(|| tr("No one"), |b| b.name.as_str().into());
+                put(buf, vx, y, vw, &format!("‹ {name} ›"), t.text.patch(base));
+            }
             Field::Network | Field::Assistants => {
                 let (on, applies, off_here) = if *field == Field::Network {
                     (f.offered_to_network, app.network["joined"] == true, "this computer isn't in a network")
@@ -718,6 +725,7 @@ pub(super) fn form_view(buf: &mut Buffer, area: Rect, app: &App, f: &Form) {
         | Field::Notify
         | Field::Computer
         | Field::Team
+        | Field::ReportsTo
         | Field::Network
         | Field::Assistants => "←→ change · tab next field",
         Field::ProjectSettings => "←→ change · ↵ files · tab next field",

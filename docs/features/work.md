@@ -530,10 +530,11 @@ A working task's thread is always in one **phase** (`chat/work/phase.rs`, [plan]
 which says whose move it is (`next`). The host derives it each time it is read from the thread's runtime, the first
 that holds: `settling` (saved on the task, `Task::settling`), `awaiting` (`user`: a card or a sign-in, runtime
 `needsYou`; `chat`: its `ask_chat` question waits for the bot's answer; `resend`: its turn waits for a usage limit's reset or
-the network), `turn` (a turn runs, or a message waits for one), `background` (work its turn left runs). The wire row
+the network), `turn` (a turn runs, or a message waits for one), `awaiting` `team` (a request's thread waits for the parts
+it handed the bots that report to its bot: [delegation](bot-collaboration.md#delegation-down-the-team)), `background` (work its turn left runs). The wire row
 carries `phase`, `awaiting` and `next` (`thread` | `user` | `chat` | `host`), additive; `work_status` too. Every client
 shows it as the working task's line, between turns: **In the background**, **Needs you**, **Waiting for the chat's
-answer**, **Waiting to resend**, **Writing its report**; during a turn the activity, as before.
+answer**, **Waiting to resend**, **Waiting for its team**, **Writing its report**; during a turn the activity, as before.
 
 - **`settling`.** When nothing of a thread runs or waits and it hasn't reported, the host asks it for its report once,
   right then (`work::settle`, `prompts::settle`: the chat sees only that message, so it says everything again):

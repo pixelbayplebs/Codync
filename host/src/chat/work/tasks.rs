@@ -444,6 +444,19 @@ pub(super) struct Task {
     /// The chat it was started from, where its report goes.
     #[serde(default, skip_serializing_if = "TaskChat::is_own")]
     pub chat: TaskChat,
+    /// For another bot's request: the request it answers (its `delegationId`), so a host restart gives a thread
+    /// that waits on its team its request back (`team::restart`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request: Option<String>,
+    /// The requests its thread handed the bots that report to its bot, still out (`delegation`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub delegations: Vec<String>,
+    /// Those that came back, whose replies its thread's next turn takes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub returned: Vec<String>,
+    /// How many of its turns handed parts down: `maxDelegationRounds` ends the loop.
+    #[serde(default)]
+    pub rounds: u8,
 }
 
 /// Where a task's thread works, as `work_added` says it (`folder`), never the path: the bot's own folder, one of
@@ -544,6 +557,10 @@ impl Task {
             from_plan: None,
             started: Vec::new(),
             context: None,
+            request: None,
+            delegations: Vec::new(),
+            returned: Vec::new(),
+            rounds: 0,
             copy_of: None,
             start_card: None,
             chat: TaskChat::Own,

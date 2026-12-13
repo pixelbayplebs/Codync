@@ -272,3 +272,25 @@ async fn the_team_lock_refuses_a_change_whose_card_went_stale_and_names_who_chan
     drop(writing);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[tokio::test]
+async fn a_manager_sets_whom_a_bot_reports_to_and_a_loop_is_refused() {
+    let dir = std::env::temp_dir().join(format!("codync-manage-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let hub = hub(&dir);
+    let made = call(&hub, "lead", "create_bot", &json!({"name": "Dev", "agent": "claude", "reportsTo": "lead"}))
+        .await
+        .unwrap();
+    let id = made["bot"]["id"].as_str().unwrap().to_owned();
+    assert_eq!(made["bot"]["reportsTo"], "lead", "list_team's setup shows it");
+    assert_eq!(hub.store.bot(&id).unwrap().unwrap().config.reports_to.as_deref(), Some("lead"));
+
+    let looped = call(&hub, "lead", "update_bot", &json!({"botId": "lead", "reportsTo": id})).await;
+    assert!(looped.unwrap_err().to_string().contains("loop"));
+    let itself = call(&hub, "lead", "update_bot", &json!({"botId": "dev", "reportsTo": "dev"})).await;
+    assert!(itself.unwrap_err().to_string().contains("itself"));
+
+    let cleared = call(&hub, "lead", "update_bot", &json!({"botId": id, "reportsTo": ""})).await.unwrap();
+    assert!(cleared["bot"]["reportsTo"].is_null(), "empty: it reports to no one");
+    let _ = std::fs::remove_dir_all(dir);
+}

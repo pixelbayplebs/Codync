@@ -27,6 +27,7 @@ import { SideChat } from './ChatView'
 import { DetailsPanel, OpenPanelPlan, showPanelView } from './DetailsPanel'
 import { ChatLog, useDockHeight } from './ChatLog'
 import { BackgroundCapsule } from './BackgroundCapsule'
+import { TeamCapsule } from './TeamCapsule'
 import { AgentBubble, ChatRow, TimeSeparator } from './ChatRows'
 import { Composer } from './Composer'
 import { PanelBarButtons } from './PanelBarButtons'
@@ -265,6 +266,7 @@ export function ThreadChat({ bot, task, openChat }: { bot: Bot; task: WorkTask; 
           {artifactId ? null : (
             <>
               <BackgroundCapsule task={task} />
+              <TeamCapsule threadId={threadId} />
               {task.talk ? (
                 <Composer
                   botId={bot.id}

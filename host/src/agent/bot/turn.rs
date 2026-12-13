@@ -155,7 +155,7 @@ impl Actor {
         self.turn_call = crate::chat::calls::of_turn(&self.hub.store, answered).or(opens);
         self.reset_turn_state();
         let team_turn = if self.in_request() {
-            crate::chat::team::Turn::Request
+            crate::chat::team::Turn::Request(work::request_hops(&self.hub, &self.cfg))
         } else {
             crate::chat::team::Turn::Chat(self.reply_hops.unwrap_or(0))
         };

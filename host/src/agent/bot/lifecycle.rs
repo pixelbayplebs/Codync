@@ -172,6 +172,7 @@ impl Actor {
     pub(super) fn held(&self) -> bool {
         crate::agent::fallback::resend::waits(&self.hub.store, &self.cfg.id)
             || crate::chat::work::ask_chat::waits(&self.hub, &self.cfg.id)
+            || crate::chat::work::delegation::waits(&self.hub.store, &self.cfg)
             || self.hub.runtime(&self.id()).status == crate::hub::BotStatus::NeedsYou
     }
 

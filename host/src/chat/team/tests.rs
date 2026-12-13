@@ -56,6 +56,22 @@ impl Fixture {
         call(&self.hub, "a", "a", "message_bot", &json!({"botId": "b", "message": message}))
     }
 
+    /// b's request thread, held in its `n`th turn (`BLOCK`), calls `message_bot` with `args` as its team server would
+    /// (a `--bin` test has no codync-host to run the MCP servers), then ends that turn answering what came back.
+    async fn lead_messages(&self, n: usize, args: &Value) -> Result<Value> {
+        self.until(|| self.prompts_of("b").len() == n).await;
+        let mut threads = self.hub.store.thread_bots().unwrap().into_iter().map(|row| row.config.id);
+        let lead = threads.find(|id| self.hub.team.answering(id)).expect("b's thread answering the request");
+        let sent = call(&self.hub, "b", &lead, "message_bot", args);
+        let answer = match &sent {
+            Ok(result) => format!("Done: {result}"),
+            Err(error) => format!("Refused: {error:#}"),
+        };
+        std::fs::write(self.dir.join("b/answer"), answer).unwrap();
+        std::fs::write(self.dir.join("b/release"), "").unwrap();
+        sent
+    }
+
     /// Every notice of `request` reached `status`: it ended, which `messages` no longer tells once it started.
     fn ended(&self, request: &Value, status: &str) -> bool {
         let notices = self.notices(request);
@@ -843,7 +859,7 @@ fn the_team_tools_are_never_deferred_behind_tool_search() {
 /// prompt tells the recipient up front to wait for background work before it replies.
 #[tokio::test]
 async fn a_background_result_after_a_request_turn_ends_is_refused_plainly() {
-    let prompt = request_prompt("Another Codync bot, Ada,", "Ada", Access::Allow, "review it");
+    let prompt = request_prompt("Another Codync bot, Ada,", "Ada", Access::Allow, "review it", &[]);
     assert!(prompt.contains("nothing you send after it reaches Ada"), "{prompt}");
     assert!(prompt.contains("wait for it in the foreground"), "{prompt}");
     let f = Fixture::new();
@@ -869,7 +885,7 @@ async fn a_background_result_after_a_request_turn_ends_is_refused_plainly() {
 fn only_a_message_after_a_request_reply_reports_bot_message_after_turn() {
     let source: BotConfig = serde_json::from_value(json!({"id": "b", "name": "B", "backend": "opencode"})).unwrap();
     let sent = analytics::tests::queued(|hub| {
-        for (turn, end) in [(Turn::Request, false), (Turn::Chat(0), true), (Turn::Request, true)] {
+        for (turn, end) in [(Turn::Request(0), false), (Turn::Chat(0), true), (Turn::Request(0), true)] {
             hub.team.start_turn("b", turn);
             if end {
                 hub.team.end_turn("b");
@@ -1022,5 +1038,130 @@ async fn a_queued_message_moves_below_the_new_session_divider() {
     assert_eq!(next.len(), 1, "one copy shows: {history:?}");
     assert!(next[0].seq > divider, "below the divider");
     assert_eq!(next[0].data["status"], "sent", "the moved copy is the one that ran");
+    f.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_request_turn_hands_parts_down_to_the_bots_that_report_to_it_and_to_no_one_else() {
+    let f = Fixture::new();
+    f.hub.update_bot(&json!({"id": "c", "reportsTo": "b"})).unwrap();
+    let listed = call(&f.hub, "a", "a", "list_bots", &json!({})).unwrap();
+    let c = listed["bots"].as_array().unwrap().iter().find(|row| row["id"] == "c").cloned().unwrap();
+    assert_eq!(c["reportsTo"], "b", "list_bots shows the team's structure");
+
+    // Up the team, or to a bot that reports to someone else: refused, as before.
+    f.message("BLOCK the plan").unwrap();
+    assert!(f.lead_messages(1, &json!({"botId": "a", "message": "help me"})).await.is_err());
+    f.until(|| f.took("a", 1)).await;
+    assert!(f.finals("a")[0].contains("answering another bot's request"), "{:?}", f.finals("a"));
+    assert!(f.prompts()[0].contains("message_bot only to the bots that report to you: c"), "{}", f.prompts()[0]);
+
+    f.sending("a");
+    f.message("BLOCK the next plan").unwrap();
+    f.lead_messages(2, &json!({"botId": "c", "message": "part one"})).await.unwrap();
+    f.until(|| f.prompts_of("c").len() == 1 && f.idle("c")).await;
+    assert!(f.prompts_of("c")[0].ends_with("part one"), "{:?}", f.prompts_of("c"));
+    let handed =
+        f.hub.store.history("c", i64::MAX, 50).unwrap().into_iter().find(|e| e.data["delegationId"].is_string());
+    assert_eq!(handed.unwrap().data["hops"], 2, "a → b, then b → c: the chain goes on counting");
+    f.until(|| f.took("a", 2)).await;
+    // The lead waits for c's part and answers a once, with it (`work::delegation`).
+    assert_eq!(f.finals("a")[1], "Relayed: Relayed: reply: part one", "{:?}", f.finals("a"));
+    f.shutdown().await;
+}
+
+/// How the lead's task (the request b's thread answers) stands on b's box: its `phase` and `awaiting`.
+fn lead_phase(f: &Fixture) -> (Value, Value) {
+    let b = f.hub.store.bot("b").unwrap().unwrap().config;
+    let work = crate::chat::work::wire(&f.hub, &b);
+    let rows = work.as_array().cloned().unwrap_or_default();
+    let row = rows.into_iter().find(|t| t["status"] == "working").unwrap_or_default();
+    (row["phase"].clone(), row["awaiting"].clone())
+}
+
+/// A request's thread that hands a part to a bot that reports to it waits for the result (its task works on, waiting
+/// on its team), reviews it in a turn of its own and only then answers: the sender hears once, with the reviewed
+/// result, and the lead's own chat takes no turn.
+#[tokio::test]
+async fn a_lead_thread_waits_for_its_reports_and_answers_once_with_their_results() {
+    let f = Fixture::new();
+    f.hub.update_bot(&json!({"id": "c", "reportsTo": "b"})).unwrap();
+    f.message("BLOCK the plan").unwrap();
+    f.lead_messages(1, &json!({"botId": "c", "message": "BLOCK part one"})).await.unwrap();
+    f.until(|| f.prompts_of("c").len() == 1).await;
+    let lead = f.thread("b");
+    f.until(|| f.hub.runtime(&lead).status == BotStatus::Idle).await;
+    assert_eq!(lead_phase(&f), (json!("awaiting"), json!("team")), "its task waits on its team");
+    assert!(f.prompts_of("a").is_empty(), "a hears nothing while the part is out");
+    let statuses = |f: &Fixture| -> Vec<(String, String, String, String)> {
+        let mut all: Vec<_> = track::since(&f.hub.store, 0)
+            .into_iter()
+            .map(|e| e["delegation"].clone())
+            .map(|d| {
+                let text = |key: &str| d[key].as_str().unwrap_or_default().to_owned();
+                (text("from"), text("to"), text("thread"), text("status"))
+            })
+            .collect();
+        all.sort();
+        all
+    };
+    assert_eq!(
+        statuses(&f),
+        vec![
+            ("a".into(), "b".into(), String::new(), "waiting".into()),
+            ("b".into(), "c".into(), lead.clone(), "working".into()),
+        ],
+        "the apps see the lead wait on the part it handed down"
+    );
+    std::fs::write(f.dir.join("c").join("release"), "").unwrap();
+    f.until(|| f.took("a", 1)).await;
+    assert_eq!(f.finals("a"), vec!["Relayed: Relayed: reply: BLOCK part one"]);
+    assert_eq!(
+        statuses(&f),
+        vec![
+            ("a".into(), "b".into(), String::new(), "answered".into()),
+            ("b".into(), "c".into(), lead.clone(), "answered".into()),
+        ]
+    );
+    let prompts = f.prompts();
+    assert_eq!(prompts.len(), 2, "the lead's thread took the result in one turn, its chat none: {prompts:?}");
+    assert!(prompts[1].contains("c replied to your message_bot request"), "{}", prompts[1]);
+    assert!(prompts[1].contains("which goes back to a"), "{}", prompts[1]);
+    f.shutdown().await;
+}
+
+/// A lead thread waiting on its team waits on across a host restart: the part cut off comes back as failed, the lead
+/// reviews that, and the bot that asked still hears from it.
+#[tokio::test]
+async fn a_lead_thread_waits_for_its_team_across_a_restart() {
+    let f = Fixture::new();
+    f.hub.update_bot(&json!({"id": "c", "reportsTo": "b"})).unwrap();
+    f.message("BLOCK the plan").unwrap();
+    f.lead_messages(1, &json!({"botId": "c", "message": "BLOCK part one"})).await.unwrap();
+    f.until(|| f.prompts_of("c").len() == 1).await;
+    let lead = f.thread("b");
+    f.until(|| f.hub.runtime(&lead).status == BotStatus::Idle).await;
+    let f = f.restart().await;
+    f.until(|| f.took("a", 1)).await;
+    assert_eq!(f.finals("a"), vec!["Relayed: Relayed: failed"], "{:?}", f.prompts_of("a"));
+    assert_eq!(f.prompts().len(), 2, "the lead reviewed what came back: {:?}", f.prompts());
+    f.shutdown().await;
+}
+
+/// The fix loop ends: past `maxDelegationRounds` turns that handed parts down, the lead is told to answer now.
+#[tokio::test]
+async fn a_lead_hands_parts_down_only_as_many_rounds_as_its_bot_allows() {
+    let f = Fixture::new();
+    f.hub.update_bot(&json!({"id": "b", "maxDelegationRounds": 1})).unwrap();
+    f.hub.update_bot(&json!({"id": "c", "reportsTo": "b"})).unwrap();
+    // The reply turn relays (`Relayed:`), so the second round is the fixture's CHAIN-free default; ask it by hand.
+    f.message("BLOCK the plan").unwrap();
+    f.lead_messages(1, &json!({"botId": "c", "message": "part one"})).await.unwrap();
+    f.until(|| f.took("a", 1)).await;
+    let lead = f.thread("b");
+    let again = call(&f.hub, "b", &lead, "message_bot", &json!({"botId": "c", "message": "fix it"}));
+    assert!(again.is_err(), "the lead's task ended once it answered");
+    let error = crate::chat::work::delegation::round_refusal(1);
+    assert!(error.contains("maxDelegationRounds"), "{error}");
     f.shutdown().await;
 }

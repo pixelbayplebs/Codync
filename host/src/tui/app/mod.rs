@@ -6,6 +6,7 @@ mod auto_resend;
 mod bot;
 mod computer_name;
 mod credentials;
+mod delegations;
 mod double_esc;
 mod editor;
 mod events;
@@ -232,6 +233,9 @@ pub struct App {
     /// How many days after it last ended a thread is deleted, 0 never (`None`: before `hello`, or an older host, which
     /// lists no older threads either).
     pub thread_keep_days: Option<u32>,
+    /// Requests between the computer's bots by id, as `delegation` events left them: a lead's thread lists the parts
+    /// it handed down.
+    pub delegations: HashMap<String, Value>,
     /// `hello.workflows`: this host serves the workflow list.
     pub workflows: bool,
     /// Whether `resetCredentials` can be used here (`hello`): not on a Codync Cloud computer or an older host.
@@ -336,6 +340,7 @@ impl App {
             auto_order: None,
             auto_resend: None,
             thread_keep_days: None,
+            delegations: HashMap::new(),
             workflows: false,
             credentials_reset: false,
             routine_folder: false,

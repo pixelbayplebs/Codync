@@ -1,3 +1,4 @@
+import type { Delegation } from '@shared/delegations'
 import type { HostAlert } from '@shared/alerts'
 import { checkVersions, isBelow, type VersionMismatch } from '@shared/compat'
 import { mixesAgents } from '@shared/fallbacks'
@@ -110,6 +111,8 @@ export class BotMirror extends Observable {
   accessRequests: AccessRequest[] = []
   pairingRequests: PairingRequest[] = []
   cloud: CloudStatus | null = null
+  /** Requests between this computer's bots, by id (`delegation` events): a lead's thread lists the parts it handed down. */
+  delegations: Record<string, Delegation> = {}
   /** This computer's network; null until known, and on hosts without `networkView`. */
   network: NetworkView | null = null
   /** The computer's installs, running on their own or just ended (`agentSetups`). */

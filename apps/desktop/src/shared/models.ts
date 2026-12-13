@@ -77,6 +77,10 @@ export interface Bot {
   computer: boolean
   /** The bot can create bots (which can too) and change any bot's setup (the built-in `manage` tools); null from an older host. */
   manageTeam: boolean | null
+  /** The bot it reports to on the team (its lead may hand it parts of a request); null for no one. */
+  reportsTo: string | null
+  /** How many rounds of handing work down one request may take; null from an older host (it has no team structure). */
+  maxDelegationRounds: number | null
   /** Other computers in the user's networks list this bot and may message it; null from an older host. */
   offeredToNetwork: boolean | null
   /** The user's cloud assistant lists this bot and may message it; null from an older host. */
@@ -216,6 +220,8 @@ export function normalizeBot(raw: Partial<Bot> & { id: string }): Bot {
     skills: raw.skills ?? [],
     computer: raw.computer ?? false,
     manageTeam: raw.manageTeam ?? null,
+    reportsTo: raw.reportsTo ?? null,
+    maxDelegationRounds: raw.maxDelegationRounds ?? null,
     offeredToNetwork: raw.offeredToNetwork ?? null,
     reachableByAssistants: raw.reachableByAssistants ?? null,
     createdBy: raw.createdBy ?? null,
@@ -328,6 +334,11 @@ export interface Resting {
 }
 
 export const isGroup = (b: Bot) => b.kind === 'group'
+/** Whom bot `id` may report to: no one (`''`), or another bot of the team. The host refuses a loop. */
+export const reportsToOptions = (bots: Iterable<Bot>, id: string | undefined) => [
+  { id: '', label: 'No one' },
+  ...[...bots].filter((b) => !isGroup(b) && b.id !== id).map((b) => ({ id: b.id, label: b.name })),
+]
 export const isWorking = (b: Bot) => b.status === 'working' || b.status === 'needsYou'
 export const needsYou = (b: Bot) => b.status === 'needsYou'
 /** Working right now in this chat (its own, or a group it's in). */
@@ -1134,6 +1145,8 @@ export interface BotDraft {
   skills?: string[]
   computer?: boolean
   manageTeam?: boolean
+  /** Null: it reports to no one; left out for a host before the team structure. */
+  reportsTo?: string | null
   offeredToNetwork?: boolean
   reachableByAssistants?: boolean
   sharedMemory?: boolean
@@ -1192,6 +1205,7 @@ export function draftOf(bot: Bot): BotDraft {
     skills: bot.skills,
     computer: bot.computer,
     manageTeam: bot.manageTeam ?? undefined,
+    ...(bot.maxDelegationRounds === null ? {} : { reportsTo: bot.reportsTo }),
     offeredToNetwork: bot.offeredToNetwork ?? undefined,
     reachableByAssistants: bot.reachableByAssistants ?? undefined,
     compaction: bot.compaction ?? undefined,

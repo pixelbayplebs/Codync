@@ -100,6 +100,7 @@ impl Importer {
                 }
             }
         }
+        self.reporting(plan, &ids);
         let mut groups = Vec::new();
         for group in &plan.groups {
             let members: Vec<String> = group.members.iter().filter_map(|k| ids.get(k).cloned()).collect();
@@ -158,6 +159,21 @@ impl Importer {
             "key": bot.key, "id": id, "name": bot.name,
             "skills": skills, "routines": routines, "memories": memories, "files": files,
         }))
+    }
+
+    /// Whom each bot reports to, by the keys the file gives, once every bot is made. A key it doesn't have, or a
+    /// loop, leaves that bot reporting to no one, and says so.
+    fn reporting(&mut self, plan: &Plan, ids: &HashMap<String, String>) {
+        for bot in &plan.bots {
+            let (Some(id), Some(boss)) = (ids.get(&bot.key), bot.reports_to.as_deref()) else { continue };
+            let set = ids
+                .get(boss)
+                .ok_or_else(|| anyhow::anyhow!("the file has no bot {boss}"))
+                .and_then(|boss| self.hub.update_bot(&json!({"id": id, "reportsTo": boss})));
+            if let Err(e) = set {
+                self.warnings.push(format!("{} reports to no one: {e:#}", bot.name));
+            }
+        }
     }
 
     fn create(&self, b: &Value) -> Result<String> {

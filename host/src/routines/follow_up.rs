@@ -507,7 +507,7 @@ mod tests {
         hub.set_runtime("bot", |r| r.lane = Some(Lane::main("bot")));
         hub.team.start_turn("bot", Turn::Chat(0));
         assert_eq!(chat_of(&hub, "bot").ok(), Some(None), "a turn in its own chat comes back there");
-        hub.team.start_turn("bot", Turn::Request);
+        hub.team.start_turn("bot", Turn::Request(0));
         assert!(elsewhere("bot"), "answering another bot's request");
         hub.team.start_turn("bot", Turn::Chat(0));
         hub.set_runtime("bot", |r| r.lane = Some(Lane::main("room")));

@@ -150,6 +150,10 @@ impl Writer<'_> {
             taken.push(key.clone());
             keys.insert(bot.id.clone(), key);
         }
+        // Whom each reports to, by key: a bot the export leaves out is no one.
+        for (agent, bot) in agents.iter_mut().zip(bots) {
+            agent["reportsTo"] = json!(bot.reports_to.as_ref().and_then(|boss| keys.get(boss)));
+        }
         Ok((keys, agents))
     }
 

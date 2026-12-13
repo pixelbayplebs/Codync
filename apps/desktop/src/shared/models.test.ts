@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { loginProfileChoices, draftOf, isChat, isReplyable, normalizeBot, botStatus, quoteOf, voiceNoteOf, type Backend, type Entry, type SharedFile } from './models.ts'
+import { loginProfileChoices, draftOf, reportsToOptions, isChat, isReplyable, normalizeBot, botStatus, quoteOf, voiceNoteOf, type Backend, type Entry, type SharedFile } from './models.ts'
 
 test('a bot keeps its login profile through the settings draft, and picks among the signed-in ones', () => {
   assert.equal(draftOf(normalizeBot({ id: 'b', backend: 'claude', loginProfile: 'a2' })).loginProfile, 'a2')
@@ -101,4 +101,13 @@ test("a bot's dreaming settings read the host's defaults where it sends none or 
   const bot = normalizeBot({ id: 'b', backend: 'claude', dreamModelRule: 'fastest' as never })
   assert.deepEqual([bot.dreamAgent, bot.dreamModelRule, bot.dreamModels], [null, 'cheapest', {}])
   assert.equal(normalizeBot({ id: 'b', dreamModelRule: 'perAgent' }).dreamModelRule, 'perAgent')
+})
+
+test('whom a bot reports to goes through the draft, and any other bot of the team may be picked', () => {
+  const dev = normalizeBot({ id: 'dev', name: 'Dev', reportsTo: 'pm', maxDelegationRounds: 3 })
+  assert.equal(draftOf(dev).reportsTo, 'pm')
+  assert.equal(draftOf(normalizeBot({ id: 'b', maxDelegationRounds: 3 })).reportsTo, null, 'sent as null: no one')
+  assert.equal(draftOf(normalizeBot({ id: 'b' })).reportsTo, undefined, 'an older host: left out')
+  const team = [dev, normalizeBot({ id: 'pm', name: 'PM' }), normalizeBot({ id: 'g', name: 'Desk', kind: 'group' })]
+  assert.deepEqual(reportsToOptions(team, 'dev').map((o) => o.id), ['', 'pm'], 'no one first; not itself, not a group')
 })

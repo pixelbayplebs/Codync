@@ -138,9 +138,9 @@ export interface WorkTask extends PlanFields {
  * runs in the background (never taken for stuck), it waits on someone, or the host asked it for its report. */
 export type ThreadPhase = 'turn' | 'background' | 'awaiting' | 'settling'
 /** Whom a thread in the `awaiting` phase waits on. */
-export type ThreadAwaiting = 'user' | 'chat' | 'resend'
+export type ThreadAwaiting = 'user' | 'chat' | 'resend' | 'team'
 const PHASES: readonly string[] = ['turn', 'background', 'awaiting', 'settling'] satisfies ThreadPhase[]
-const AWAITING: readonly string[] = ['user', 'chat', 'resend'] satisfies ThreadAwaiting[]
+const AWAITING: readonly string[] = ['user', 'chat', 'resend', 'team'] satisfies ThreadAwaiting[]
 
 /** How full a thread's conversation is (ACP `usage_update`): tokens in its context and its window's size. */
 export interface WorkContext {
@@ -730,6 +730,7 @@ export function phaseWords(task: Pick<WorkTask, 'phase' | 'awaiting'>): string |
         case 'user': return 'Needs you'
         case 'chat': return "Waiting for the chat's answer"
         case 'resend': return 'Waiting to resend'
+        case 'team': return 'Waiting for its team'
         default: return null
       }
     case 'settling': return 'Writing its report'
