@@ -3016,5 +3016,6 @@
   "s starts": "s запускает",
   "D deletes": "D удаляет",
   "task board (on in ^k task board): ← → ↑ ↓ pick, < > move a card": "доска задач (включается в ^k доска задач): ← → ↑ ↓ выбор, < > переместить карточку",
-  "on the board: add an idea / comment / start its thread / delete": "на доске: добавить идею / комментировать / запустить ветку / удалить"
+  "on the board: add an idea / comment / start its thread / delete": "на доске: добавить идею / комментировать / запустить ветку / удалить",
+  "The workflow starts from what you write. ⇧↵ new line, ↵ runs.": "Процесс начнётся с того, что вы напишете. ⇧↵ новая строка, ↵ запуск."
 }

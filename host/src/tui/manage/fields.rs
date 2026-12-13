@@ -108,6 +108,7 @@ impl App {
                 self.sheet("renameSection", json!({"from": from, "to": to}), r);
             }
             Submit::Card(card) => self.submit_card(card.as_ref(), &values),
+            Submit::WorkflowPrompt(id) => self.submit_workflow_prompt(id, &values),
             Submit::ComputerName => {
                 self.sheet("setComputerName", json!({"name": values.get("name")}), Reply::FieldsSaved);
             }

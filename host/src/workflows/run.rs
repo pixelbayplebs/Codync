@@ -120,7 +120,7 @@ pub(super) struct NewRun<'a> {
 }
 
 /// Whether a manual run from `from` (a whole run when `None`) starts at a trigger that asks for a prompt.
-fn wants_prompt(graph: &Graph, from: Option<&str>) -> bool {
+pub fn wants_prompt(graph: &Graph, from: Option<&str>) -> bool {
     let prompted = |node: &Node| {
         node.kind == NodeKind::Trigger
             && field_str(&node.fields, "trigger").and_then(super::model::TriggerKind::parse)

@@ -216,6 +216,7 @@ impl App {
                     Some(Shell { id: id.to_owned(), input, backend, login_profile, install, exited: None, out });
             }
             Reply::FieldsSaved => self.fields_saved(v, "Saved"),
+            Reply::WorkflowPrompted => self.workflow_prompted(&v),
             Reply::ConnectorInstalled => {
                 self.connect_finished(ConnectOutcome::Connected, None);
                 self.fields_saved(v, "Connected");
@@ -337,15 +338,16 @@ impl App {
                 self.connect_finished(ConnectOutcome::Failed, Some(ConnectFailure::Install));
                 self.sheet_error(&Reply::FieldsSaved, e);
             }
-            Reply::FieldsSaved | Reply::SectionRenamed { .. } | Reply::ThreadRenamed { .. } => {
-                match self.overlays.last_mut() {
-                    Some(Overlay::Fields(f)) => {
-                        f.saving = false;
-                        f.error = Some(e);
-                    }
-                    _ => self.flash(&e),
+            Reply::FieldsSaved
+            | Reply::WorkflowPrompted
+            | Reply::SectionRenamed { .. }
+            | Reply::ThreadRenamed { .. } => match self.overlays.last_mut() {
+                Some(Overlay::Fields(f)) => {
+                    f.saving = false;
+                    f.error = Some(e);
                 }
-            }
+                _ => self.flash(&e),
+            },
             Reply::LoginKeys(_) => self.login_keys_failed(e),
             Reply::ShellVariables(login_profile) => self.shell_variables(login_profile, Err(e)),
             Reply::Auth(backend) | Reply::LoginProfiles(backend) | Reply::LoginProfileAdded(backend) => {

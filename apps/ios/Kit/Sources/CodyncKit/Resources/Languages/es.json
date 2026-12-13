@@ -3016,5 +3016,6 @@
   "s starts": "s inicia",
   "D deletes": "D borra",
   "task board (on in ^k task board): ← → ↑ ↓ pick, < > move a card": "tablero de tareas (actívalo en ^k tablero de tareas): ← → ↑ ↓ elegir, < > mover una tarjeta",
-  "on the board: add an idea / comment / start its thread / delete": "en el tablero: añadir una idea / comentar / iniciar su hilo / borrar"
+  "on the board: add an idea / comment / start its thread / delete": "en el tablero: añadir una idea / comentar / iniciar su hilo / borrar",
+  "The workflow starts from what you write. ⇧↵ new line, ↵ runs.": "El flujo empieza con lo que escribas. ⇧↵ nueva línea, ↵ ejecuta."
 }
