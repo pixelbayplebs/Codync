@@ -27,6 +27,11 @@ const KEY_PREFIX: &str = "board.card.";
 const KEPT_MS: i64 = 7 * 24 * 60 * 60 * 1000;
 const MAX_TITLE: usize = 200;
 const MAX_TEXT: usize = 20_000;
+/// A card's comments, and each one's characters.
+const MAX_COMMENTS: usize = 100;
+const MAX_COMMENT: usize = 4_000;
+/// The longest bot or request id a card links to.
+const MAX_ID: usize = 100;
 
 /// One change to the board at a time, so two can't write over each other.
 static BOARD: Mutex<()> = Mutex::new(());
@@ -188,9 +193,34 @@ fn checked_text(text: &str, what: &str) -> Result<String> {
     Ok(text.trim().to_owned())
 }
 
+/// `id`, an id a card links to: at most [`MAX_ID`] characters, and none when empty.
+fn checked_id(id: Option<String>, what: &str) -> Result<Option<String>> {
+    let Some(id) = id.filter(|id| !id.is_empty()) else { return Ok(None) };
+    if id.chars().count() > MAX_ID {
+        bail!("a {what} id is at most {MAX_ID} characters");
+    }
+    Ok(Some(id))
+}
+
+/// `bot`, the bot to work on a card: one of this computer's.
+fn checked_bot(hub: &Hub, bot: Option<String>) -> Result<Option<String>> {
+    let Some(bot) = checked_id(bot, "bot")? else { return Ok(None) };
+    if hub.store.bot(&bot)?.is_none_or(|row| row.deleted) {
+        bail!("no bot {bot} on this computer");
+    }
+    Ok(Some(bot))
+}
+
 /// Adds a card (to Ideas unless `new` names a column).
 pub fn add(hub: &Hub, new: New, by: By) -> Result<Card> {
     refuse_off(hub)?;
+    let bot_id = checked_bot(hub, new.bot_id)?;
+    let delegation_id = checked_id(new.delegation_id, "request")?;
+    if let Some(id) = &delegation_id
+        && track::status(&hub.store, id).is_none()
+    {
+        bail!("no request {id} between this computer's bots");
+    }
     let _g = BOARD.locked();
     prune(&hub.store);
     let now = now_ms();
@@ -200,10 +230,10 @@ pub fn add(hub: &Hub, new: New, by: By) -> Result<Card> {
         body: checked_text(&new.body, "body")?,
         column: new.column.unwrap_or(Column::Ideas),
         order: now,
-        bot_id: new.bot_id.filter(|b| !b.is_empty()),
+        bot_id,
         task_id: None,
         task_status: None,
-        delegation_id: new.delegation_id.filter(|d| !d.is_empty()),
+        delegation_id,
         delegation_status: None,
         comments: Vec::new(),
         at: now,
@@ -227,6 +257,7 @@ pub(super) fn change(hub: &Hub, id: &str, f: impl FnOnce(&mut Card) -> Result<bo
 
 pub fn update(hub: &Hub, id: &str, edit: Edit) -> Result<Card> {
     refuse_off(hub)?;
+    let bot_id = edit.bot_id.map(|bot| checked_bot(hub, Some(bot))).transpose()?;
     let card = change(hub, id, |card| {
         if let Some(title) = &edit.title {
             card.title = checked_title(title)?;
@@ -234,8 +265,8 @@ pub fn update(hub: &Hub, id: &str, edit: Edit) -> Result<Card> {
         if let Some(body) = &edit.body {
             card.body = checked_text(body, "body")?;
         }
-        if let Some(bot) = edit.bot_id {
-            card.bot_id = Some(bot).filter(|b| !b.is_empty());
+        if let Some(bot) = bot_id {
+            card.bot_id = bot;
         }
         Ok(true)
     })?;
@@ -264,11 +295,17 @@ pub fn move_to(hub: &Hub, id: &str, column: Column, by: By) -> Result<Card> {
 /// card goes back to To do.
 pub fn comment(hub: &Hub, id: &str, text: &str, bot: Option<&str>) -> Result<Card> {
     refuse_off(hub)?;
-    let text = checked_text(text, "comment")?;
+    let text = text.trim().to_owned();
     if text.is_empty() {
         bail!("a comment needs text");
     }
+    if text.chars().count() > MAX_COMMENT {
+        bail!("a comment is at most {MAX_COMMENT} characters");
+    }
     let card = change(hub, id, |card| {
+        if card.comments.len() >= MAX_COMMENTS {
+            bail!("a card holds at most {MAX_COMMENTS} comments");
+        }
         card.comments.push(Comment { text, bot: bot.map(str::to_owned), at: now_ms() });
         if bot.is_none() && matches!(card.column, Column::Review | Column::Done) {
             put(card, Column::Todo);

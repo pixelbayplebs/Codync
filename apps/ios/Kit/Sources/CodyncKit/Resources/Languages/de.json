@@ -3014,5 +3014,7 @@
   "< > moves": "< > verschiebt",
   "c comments": "c kommentiert",
   "s starts": "s startet",
-  "D deletes": "D löscht"
+  "D deletes": "D löscht",
+  "task board (on in ^k task board): ← → ↑ ↓ pick, < > move a card": "Aufgabenboard (an unter ^k Aufgabenboard): ← → ↑ ↓ wählen, < > Karte verschieben",
+  "on the board: add an idea / comment / start its thread / delete": "auf dem Board: Idee hinzufügen / kommentieren / Thread starten / löschen"
 }

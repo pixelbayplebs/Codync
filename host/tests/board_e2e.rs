@@ -71,6 +71,8 @@ async fn off_the_board_is_absent_and_on_its_cards_move_with_their_work() {
     let (ok, refused) = card_tool(&host, &bot, "add_card", json!({"title": "Ship it"})).await;
     assert!(!ok && refused["error"].as_str().unwrap_or_default().contains("task board is off"), "{refused}");
     assert!(!listed(&host, &bot, &[]).await.iter().any(|n| n == "add_card"), "off: no card tools");
+    let refused = host.refused("setTaskBoardIdeas", json!({"enabled": true})).await;
+    assert!(refused.contains("task board is off"), "{refused}");
 
     host.call("setTaskBoard", json!({"enabled": true})).await;
     let tools = listed(&host, &bot, &["--board"]).await;
@@ -88,8 +90,12 @@ async fn off_the_board_is_absent_and_on_its_cards_move_with_their_work() {
         (event["type"] == "card" && event["card"]["id"] == id.as_str()).then_some(())
     })
     .await;
-    let started = host.call("startCard", json!({"id": id})).await;
-    assert!(started["card"]["taskId"].is_string(), "{started}");
+    // Started twice at once (a double click, two devices): one thread.
+    let body = json!({"id": id});
+    let (first, second) = tokio::join!(host.post("startCard", &body), host.post("startCard", &body));
+    let started = [&first, &second].into_iter().filter(|(ok, _)| *ok).map(|(_, v)| v.clone()).collect::<Vec<_>>();
+    assert_eq!(started.len(), 1, "{first:?} {second:?}");
+    assert!(started[0]["card"]["taskId"].is_string(), "{started:?}");
     let reviewed = wait("the card in Review", async || {
         let cards = host.call("boardCards", json!({})).await;
         let card = cards["cards"].as_array()?.iter().find(|c| c["id"] == id.as_str())?.clone();
@@ -122,4 +128,26 @@ async fn off_the_board_is_absent_and_on_its_cards_move_with_their_work() {
     host.call("deleteCard", json!({"id": bots_card})).await;
     host.call("setTaskBoard", json!({"enabled": false})).await;
     assert!(host.refused("boardCards", json!({})).await.contains("task board is off"));
+}
+
+#[tokio::test]
+async fn with_ideas_in_free_time_on_an_idle_bot_starts_its_top_idea_and_reports() {
+    let host = Host::start_with(&[("CODYNC_BOARD_IDEAS_SECS", std::ffi::OsStr::new("1"))]).await;
+    let bot = host.fixture_bot("Mika", "work_agent.py", "").await;
+    host.call("setTaskBoard", json!({"enabled": true})).await;
+    let card = host.call("addCard", json!({"title": "Look at the README", "botId": bot})).await;
+    let id = card["card"]["id"].as_str().expect("an id").to_owned();
+    let card_now = async || {
+        let cards = host.call("boardCards", json!({})).await;
+        cards["cards"].as_array()?.iter().find(|c| c["id"] == id.as_str()).cloned()
+    };
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(card_now().await.expect("the card")["column"], "ideas", "off: the pass leaves ideas alone");
+    host.call("setTaskBoardIdeas", json!({"enabled": true})).await;
+    let reviewed = wait("the idea checked and in Review", async || {
+        let card = card_now().await?;
+        (card["column"] == "review").then_some(card)
+    })
+    .await;
+    assert!(reviewed["taskId"].is_string(), "{reviewed}");
 }

@@ -27,6 +27,10 @@ pub fn column_cards(cards: &std::collections::BTreeMap<String, Value>, column: u
     list
 }
 
+fn rev(card: &Value) -> i64 {
+    card["rev"].as_i64().unwrap_or_default()
+}
+
 /// A card's one field, which can't be left empty.
 fn card_fields(mut fields: Fields) -> Overlay {
     for input in &mut fields.inputs {
@@ -65,9 +69,12 @@ impl App {
         }
     }
 
-    /// A `card` event: kept by id, gone when deleted.
+    /// A `card` event: kept by id, gone when deleted; one older than the card held changes nothing.
     pub(in crate::tui) fn card_changed(&mut self, card: &Value) {
         let Some(id) = card["id"].as_str() else { return };
+        if self.cards.get(id).is_some_and(|held| rev(held) > rev(card)) {
+            return;
+        }
         if card["deleted"] == true {
             self.cards.remove(id);
         } else {
@@ -75,10 +82,13 @@ impl App {
         }
     }
 
-    /// `boardCards` answered: every card, read again.
+    /// `boardCards` answered: every card, read again, with what changed since the read (a rev past all of its) kept.
+    // shortcut: a card deleted while the read was on its way comes back until the next read; tombstones if it matters.
     pub(in crate::tui) fn cards_loaded(&mut self, v: &Value) {
-        self.cards.clear();
-        for card in v["cards"].as_array().into_iter().flatten() {
+        let read = v["cards"].as_array().map(Vec::as_slice).unwrap_or_default();
+        let newest = read.iter().map(rev).max().unwrap_or_default();
+        self.cards.retain(|_, held| rev(held) > newest);
+        for card in read {
             self.card_changed(card);
         }
     }
@@ -214,5 +224,23 @@ mod tests {
         assert!(!app.cards.contains_key("a"));
         app.on_msg(Msg::Event(json!({"type": "taskBoard", "enabled": false})));
         assert!(app.cards.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_board_read_keeps_the_cards_that_changed_while_it_was_on_its_way() {
+        let (base, _requests) = recording_host().await;
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        let mut app = App::new(Client::new(&base, Some("token")), tx, String::new());
+        let card =
+            |id: &str, column: &str, rev: i64| json!({"id": id, "title": id, "column": column, "order": 1, "rev": rev});
+        // Since the read was taken: a moved (rev 12) and c added (rev 13); d is a card deleted before it.
+        for held in [card("a", "done", 12), card("c", "todo", 13), card("d", "todo", 2)] {
+            app.card_changed(&held);
+        }
+        app.cards_loaded(&json!({"cards": [card("a", "todo", 9), card("b", "todo", 11)]}));
+        assert_eq!(app.cards.keys().collect::<Vec<_>>(), ["a", "b", "c"]);
+        assert_eq!(app.cards["a"]["column"], "done", "the newer move stays");
+        app.card_changed(&card("a", "ideas", 10));
+        assert_eq!(app.cards["a"]["column"], "done", "an older event changes nothing");
     }
 }

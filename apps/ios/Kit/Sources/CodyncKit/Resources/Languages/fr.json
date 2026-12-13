@@ -3014,5 +3014,7 @@
   "< > moves": "< > déplace",
   "c comments": "c commente",
   "s starts": "s démarre",
-  "D deletes": "D supprime"
+  "D deletes": "D supprime",
+  "task board (on in ^k task board): ← → ↑ ↓ pick, < > move a card": "tableau des tâches (à activer dans ^k tableau des tâches) : ← → ↑ ↓ choisir, < > déplacer une carte",
+  "on the board: add an idea / comment / start its thread / delete": "sur le tableau : ajouter une idée / commenter / lancer son fil / supprimer"
 }

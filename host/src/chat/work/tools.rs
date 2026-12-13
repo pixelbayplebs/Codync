@@ -93,6 +93,8 @@ pub fn thread_may(chat: ChatOf, name: &str) -> bool {
         // A plan thread: its plan tools and what reads, and anything added later is refused until listed.
         ChatOf::Plan => IN_PLAN.contains(&name),
         _ if PLAN_ONLY.contains(&name) => false,
+        // The user's board changes from the bot's own chat and its threads, not from a group's room.
+        ChatOf::Group if crate::chat::board::tools::TOOLS.contains(&name) => false,
         // The bot's chats with the user (only the lead bot's call to open a plan goes through).
         ChatOf::Bot | ChatOf::Group => true,
         _ if name == OPEN => false,
@@ -113,6 +115,9 @@ pub fn refuse_chat_only(hub: &Hub, bot: &str, name: &str) -> Result<()> {
     }
     if super::plan::tools::PLAN_ONLY.contains(&name) {
         bail!("{name} works only in a plan thread");
+    }
+    if chat == ChatOf::Group {
+        bail!("{name} isn't available in a group chat: use it in your own chat");
     }
     refuse_in_thread(hub, bot, name)
 }

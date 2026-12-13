@@ -11,7 +11,7 @@ import { COLUMN_TITLES, type Card } from '@shared/board'
 import { OpenThread } from '../NavRail'
 
 /** A thread works on it now: no second Start. */
-const working = (card: Card) => !!card.taskId && !['done', 'failed', 'stopped', undefined].includes(card.taskStatus)
+const working = (card: Card) => !!card.taskId && !['done', 'failed', 'stopped'].includes(card.taskStatus ?? '')
 
 /**
  * One card of the task board: its text, the bot to work on it, its comments (a comment on a card in Review or Done

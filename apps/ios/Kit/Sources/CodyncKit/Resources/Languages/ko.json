@@ -3014,5 +3014,7 @@
   "< > moves": "< > 이동",
   "c comments": "c 댓글",
   "s starts": "s 시작",
-  "D deletes": "D 삭제"
+  "D deletes": "D 삭제",
+  "task board (on in ^k task board): ← → ↑ ↓ pick, < > move a card": "작업 보드(^k 작업 보드에서 켜기): ← → ↑ ↓ 선택, < > 카드 이동",
+  "on the board: add an idea / comment / start its thread / delete": "보드에서: 아이디어 추가 / 댓글 / 스레드 시작 / 삭제"
 }

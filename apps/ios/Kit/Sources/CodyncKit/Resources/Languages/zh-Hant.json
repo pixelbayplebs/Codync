@@ -3014,5 +3014,7 @@
   "< > moves": "< > 移動",
   "c comments": "c 留言",
   "s starts": "s 開始",
-  "D deletes": "D 刪除"
+  "D deletes": "D 刪除",
+  "task board (on in ^k task board): ← → ↑ ↓ pick, < > move a card": "任務看板（在 ^k 任務看板中開啟）：← → ↑ ↓ 選擇，< > 移動卡片",
+  "on the board: add an idea / comment / start its thread / delete": "看板上：新增想法 / 留言 / 開始其執行緒 / 刪除"
 }

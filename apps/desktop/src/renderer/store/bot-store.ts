@@ -19,7 +19,7 @@ import {
 import { normalizePullRequest, type PullRequest } from '@shared/pull-request'
 import type { CallLine } from '@shared/calls'
 import { localEntryId } from '@shared/threads'
-import { parseCard, type BoardMethod } from '@shared/board'
+import { parseCard, withSnapshot, type BoardMethod } from '@shared/board'
 import { pendingCards, type ThreadModel, type ThreadSetup } from '@shared/work'
 import { normalizePlanText, type PlanText } from '@shared/plans'
 import type { Login } from '@shared/fallbacks'
@@ -439,13 +439,11 @@ export class BotStore extends BotSync {
     }
   }
 
-  /** Every card on the board, read again (as the Board page opens); the `card` events keep them after. */
+  /** Every card on the board, read again (as the Board page opens), with the `card` events that came meanwhile; they
+   *  keep them after. */
   async loadCards() {
     const { cards } = await (await this.ready()).call<{ cards: unknown[] }>('boardCards', {})
-    this.cards = Object.fromEntries(cards.flatMap((raw) => {
-      const card = parseCard(raw)
-      return card ? [[card.id, card]] : []
-    }))
+    this.cards = withSnapshot(this.cards, cards.flatMap((raw) => parseCard(raw) ?? []))
     this.changed()
   }
 

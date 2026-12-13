@@ -15,14 +15,14 @@ they ignore its `hello` fields and `card` events (additive, [compatibility](../r
 - Terminal UI: the palette (`^k`) rows **Task board**, **Check ideas in free time** and **Board** (the page).
 - Host: `setTaskBoard` / `setTaskBoardIdeas` `{enabled}`, kept in the store (`taskBoard`, `taskBoardIdeas`), sent as
   events of those names and in `hello` (`taskBoard`, `taskBoardIdeas`; `hub/task_board.rs`). Both count as
-  `setting_changed` (`task_board`, `task_board_ideas`).
+  `setting_changed` (`task_board`, `task_board_ideas`). `setTaskBoardIdeas` is refused while the board is off.
 
 ## Cards
 
 A card (`chat/board.rs`) has `id`, `title` (≤ 200 characters), `body`, `column` (`ideas`, `todo`, `inProgress`,
 `review`, `done`), `order` (when it entered its column: a card goes to the bottom), the bot to work on it (`botId`),
 the task it started (`taskId`, `taskStatus`), the request it follows (`delegationId`, `delegationStatus`), `comments`
-(`{text, bot, at}`; no `bot`: the user's), `at` and `rev`. Every change stamps a rev and goes out as
+(`{text, bot, at}`; no `bot`: the user's; at most 100, each up to 4 000 characters), `at` and `rev`. Every change stamps a rev and goes out as
 `{"type":"card","rev","card"}`; the catch-up (`/events?since=`) replays them while the board is on. A deleted card goes
 out once with `deleted: true` and is pruned after a week.
 
@@ -34,7 +34,7 @@ Methods (all refused while the board is off, with *The task board is off on this
 - **A "fix X" comment**: the user's comment on a card in Review or Done sends it back to To do. A bot's comment moves
   nothing.
 - **Start** gives the card's bot a thread on it (title, body and the user's comments as its brief) and links its task.
-  A card whose thread still works can't be started again.
+  A card whose thread still works can't be started again. Its Start is reserved under the board's lock, so two at once make one thread.
 
 ## Cards that move by themselves (`chat/board/moves.rs`)
 
@@ -50,11 +50,11 @@ linked cards after the locks are released, off the caller's thread:
 | a request | working, waiting | In progress |
 | a request | answered | Review |
 
-A card moves only when its linked status changed, so the user's own move holds until the work moves again.
+Each status is read under the board's lock as it is applied, so a late pass never puts an older one back. A card moves only when its linked status changed, so the user's own move holds until the work moves again.
 
 ## Bots' tools
 
-While the board is on, each bot's `chat` server (not a plan thread's) starts with `--board` and lists `add_card`,
+While the board is on, each bot's `chat` server (in its own chat and its threads; not a group's or a plan thread's, `work::thread_may`) starts with `--board` and lists `add_card`,
 `move_card`, `comment_card` and `list_cards` (`chat/board/tools.rs`); calls go through `chatCall` and act as the bot
 (its threads' too). `add_card` takes `requestId` (what `message_bot` answered) to follow a request. A session started
 before the board was turned on gets the tools on its next session.

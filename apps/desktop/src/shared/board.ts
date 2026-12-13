@@ -60,6 +60,14 @@ export function withCard(all: Record<string, Card>, card: Card): Record<string, 
   return card.deleted ? rest : { ...rest, [card.id]: card }
 }
 
+/** `all` read again from `snapshot` (`boardCards`), keeping what changed since the read: a rev past all of its.
+ *  shortcut: a card deleted while the read was on its way comes back until the next read; tombstones if it matters. */
+export function withSnapshot(all: Record<string, Card>, snapshot: Card[]): Record<string, Card> {
+  const newest = Math.max(0, ...snapshot.map((c) => c.rev))
+  const since = Object.fromEntries(Object.entries(all).filter(([, c]) => c.rev > newest))
+  return snapshot.reduce(withCard, since)
+}
+
 /** Every column, in board order, with its cards in theirs. */
 export function boardColumns(all: Record<string, Card>): { column: BoardColumn; cards: Card[] }[] {
   const cards = Object.values(all).sort((a, b) => a.order - b.order)

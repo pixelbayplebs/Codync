@@ -3014,5 +3014,7 @@
   "< > moves": "< > перемещает",
   "c comments": "c комментирует",
   "s starts": "s запускает",
-  "D deletes": "D удаляет"
+  "D deletes": "D удаляет",
+  "task board (on in ^k task board): ← → ↑ ↓ pick, < > move a card": "доска задач (включается в ^k доска задач): ← → ↑ ↓ выбор, < > переместить карточку",
+  "on the board: add an idea / comment / start its thread / delete": "на доске: добавить идею / комментировать / запустить ветку / удалить"
 }

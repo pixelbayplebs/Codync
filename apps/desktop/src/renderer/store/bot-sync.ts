@@ -374,6 +374,8 @@ export class BotSync extends BotMirror {
         break
       case 'taskBoard':
       case 'taskBoardIdeas':
+        // Off, its cards go: none of it goes out until it is on again.
+        if (event.type === 'taskBoard' && !event.enabled) this.cards = {}
         this.showBoardSwitch(event.type, event.enabled)
         break
       case 'delegation':

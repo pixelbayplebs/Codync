@@ -123,12 +123,14 @@ pub async fn serve(bot: String, port: u16, server: Server) -> Result<()> {
             {
                 list.retain(|tool| tool["name"] != crate::chat::work::plan::tools::OPEN);
             }
-            // The card tools only while the board is on, never in a plan thread (the host refuses them there too).
+            // The card tools only while the board is on, where `thread_may` lets them (the host refuses the rest too).
             if BOARD_CHAT.get() == Some(&true)
-                && chat != ChatOf::Plan
                 && let Some(list) = tools.as_array_mut()
             {
-                list.extend(crate::chat::board::tools::tools());
+                let tools = crate::chat::board::tools::tools().into_iter();
+                list.extend(
+                    tools.filter(|t| crate::chat::work::thread_may(chat, t["name"].as_str().unwrap_or_default())),
+                );
             }
             ("codync-chat", told, tools)
         }
@@ -588,6 +590,16 @@ pub(crate) mod tests {
         assert!(host_call(port, "t", "x", &json!({}), Duration::from_secs(5)).await.is_err());
         tokio::time::sleep(Duration::from_millis(1500)).await;
         assert_eq!(received.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn the_card_tools_are_for_the_bots_own_chat_and_its_threads_not_a_group_or_plan() {
+        use crate::chat::work::thread_may;
+        let may = |chat| crate::chat::board::tools::TOOLS.map(|tool| thread_may(chat, tool));
+        assert_eq!(may(ChatOf::Bot), [true; 4]);
+        assert_eq!(may(ChatOf::Thread), [true; 4], "a thread on a card moves and comments on it");
+        assert_eq!(may(ChatOf::Group), [false; 4], "a group's room is no place to change the user's board");
+        assert_eq!(may(ChatOf::Plan), [false; 4]);
     }
 
     #[test]

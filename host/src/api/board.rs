@@ -20,6 +20,7 @@ pub(super) async fn call(hub: &Arc<Hub>, method: &str, b: Value) -> Result<Contr
             json!({"enabled": hub.task_board()})
         }
         "setTaskBoardIdeas" => {
+            board::refuse_off(hub)?;
             hub.set_board_ideas(enabled(&b)?)?;
             json!({"enabled": hub.board_ideas()})
         }
