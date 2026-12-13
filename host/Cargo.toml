@@ -142,6 +142,11 @@ strip = true
 
 # The host hashes its own binary before it listens (`service::capture_binary_identity`). Unoptimized,
 # SHA-256 over a debug build (500 MB on Linux) takes long enough that test hosts miss their 30 s start.
+# Line tables keep file:line in backtraces and panics but drop variable info: a host change
+# relinks the test binary in about 23 s instead of 28 s (Windows, measured). rust-lld saved 1 s more, not worth a linker setting.
+[profile.dev]
+debug = "line-tables-only"
+
 [profile.dev.package.sha2]
 opt-level = 3
 

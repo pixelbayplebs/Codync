@@ -4,6 +4,7 @@
 use common::host::Host;
 use serde_json::json;
 
+// The plain command is named so no skill in the real home folder (which the host reads, as on a user's computer) can take it for one.
 #[tokio::test]
 async fn an_agents_commands_are_listed_and_a_message_with_one_goes_as_typed() {
     if common::python_missing() {
@@ -13,13 +14,13 @@ async fn an_agents_commands_are_listed_and_a_message_with_one_goes_as_typed() {
     let bot = host.fixture_bot("Commands", "commands_agent.py", "").await;
 
     // The list comes with the session the first message opens, in time for that message.
-    host.reply(&bot, "/review the last commit").await;
-    assert_eq!(host.prompts(&bot), ["/review the last commit"], "nothing in front of the command");
+    host.reply(&bot, "/fixture-review the last commit").await;
+    assert_eq!(host.prompts(&bot), ["/fixture-review the last commit"], "nothing in front of the command");
     let sync = host.snapshot().await;
     assert_eq!(
         common::bot(&sync, &bot)["agentCommands"],
         json!([
-            {"name": "review", "description": "Review the changes", "hint": "what to look at", "source": "command"},
+            {"name": "fixture-review", "description": "Review the changes", "hint": "what to look at", "source": "command"},
             {"name": "compact", "description": "Summarize the conversation", "source": "command"},
         ])
     );
