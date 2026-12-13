@@ -8,6 +8,7 @@ mod claude_import;
 mod dates;
 mod dream;
 mod edit_api;
+mod feedback;
 mod file_api;
 mod file_tools;
 pub mod files;
@@ -229,6 +230,8 @@ pub enum Notice {
     /// A session taken up again kept the newer revision it had heard over its older instructions' (`reopened`),
     /// where it used to hear those changes again each time.
     Held,
+    /// A changed feedback note went whole with the message (`feedback`), whether or not the revision moved.
+    Feedback,
 }
 
 /// What a session's next message carries of memory (`change_notice`).
@@ -243,23 +246,33 @@ pub struct Due {
 }
 
 /// Before the session's next message: its changes that were put back, and, when memory changed since the session
-/// last heard, one line naming the files that changed. Never their content: the bot reads the files when it
-/// matters, and a compaction renders the whole memory into its instructions again.
+/// last heard, one line naming the files that changed. Never their content, but for feedback (`feedback`): the bot reads
+/// the files when it matters, and a compaction renders the whole memory into its instructions again.
 pub fn change_notice(store: &Store, cfg: &BotConfig, session: &str) -> Option<Due> {
     let revision = current_revision(store, &cfg.id);
     let heard = store.kv_get(&announced_key(&cfg.id, session)).unwrap_or_default();
     let moved = !revision.is_empty() && heard != revision;
     let key = note_key(&cfg.id, session);
     let mut parts = notes(store, &key);
-    if !moved && parts.is_empty() {
+    // Feedback goes whole, its session's own writes included: a rule saved now holds from the next turn on.
+    let feedback = if on(cfg) { feedback::block(store, cfg, session) } else { None };
+    if !moved && parts.is_empty() && feedback.is_none() {
         return None;
     }
     if !parts.is_empty() {
         let _ = store.kv_delete(&key);
     }
     // With Codync's memory off the bot has none of its files to read: only the notes put back go out.
-    let changed = if moved && on(cfg) { changed_since(store, cfg, &heard) } else { Vec::new() };
-    let notice = moved.then_some(if changed.is_empty() { Notice::Unchanged } else { Notice::Sent });
+    let mut changed = if moved && on(cfg) { changed_since(store, cfg, &heard) } else { Vec::new() };
+    let notice = if feedback.is_some() {
+        Some(Notice::Feedback)
+    } else {
+        moved.then_some(if changed.is_empty() { Notice::Unchanged } else { Notice::Sent })
+    };
+    if let Some((block, whole)) = feedback {
+        changed.retain(|name| !whole.contains(name));
+        parts.push(block);
+    }
     if !changed.is_empty() {
         parts.push(hint(&changed));
     }
@@ -301,8 +314,9 @@ fn hint(changed: &[String]) -> String {
     format!("Memory updated: {named}{more}. Read the file if it matters now.")
 }
 
-/// The session heard memory up to `revision`, from a notice.
+/// The session heard memory up to `revision`, from a notice (its feedback whole).
 pub fn mark_announced(store: &Store, bot: &str, session: &str, revision: &str) -> anyhow::Result<()> {
+    store.kv_set(&feedback::key(bot, session), revision)?;
     store.kv_set(&announced_key(bot, session), revision)
 }
 
@@ -342,8 +356,9 @@ pub fn compacted(store: &Store, bot: &str, session: &str) -> anyhow::Result<()> 
 /// A bot wrote memory itself in `session`, which therefore knows the change: when it had heard everything up to
 /// `before`, it has heard this too.
 pub fn heard_own_write(store: &Store, bot: &str, session: &str, before: &str) -> anyhow::Result<()> {
+    // Not its feedback: that goes whole into its next message (`feedback`), as a rule to keep, not only a change.
     if store.kv_get(&announced_key(bot, session)).unwrap_or_default() == before {
-        mark_announced(store, bot, session, &current_revision(store, bot))
+        store.kv_set(&announced_key(bot, session), &current_revision(store, bot))
     } else {
         Ok(())
     }
@@ -356,6 +371,7 @@ pub fn current_revision(store: &Store, bot: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::feedback::{FEEDBACK_FILE_MAX, FEEDBACK_TOTAL_MAX};
     use super::*;
 
     fn store() -> Store {
@@ -514,6 +530,47 @@ mod tests {
             assert!(text.contains(SHARED_ON), "{text}");
             assert!(change_notice(&hub.store, &cfg, session).is_none(), "told once");
         }
+    }
+
+    /// The audited bug: a bot saved "always reply in Polish, short" as feedback and still answered in English, since
+    /// its session only heard that a file changed, or nothing at all when it wrote the file itself.
+    #[test]
+    fn feedback_saved_comes_whole_with_the_sessions_next_turn_even_when_it_wrote_it_itself() {
+        let store = store();
+        let cfg = bot("5f0c7a52-0000-4000-8000-000000000009");
+        opened(&store, &cfg.id, "s1", &current_revision(&store, &cfg.id)).unwrap();
+        let before = current_revision(&store, &cfg.id);
+        write(
+            &store,
+            &cfg,
+            Some(&cfg.id),
+            "feedback/language.md",
+            "---\ndescription: how to reply\n---\nAlways reply in Polish, short.\n",
+        );
+        heard_own_write(&store, &cfg.id, "s1", &before).unwrap();
+        let due = deliver(&store, &cfg, "s1").expect("its feedback");
+        assert_eq!(due.notice, Some(Notice::Feedback));
+        let text = due.text.expect("its feedback");
+        assert!(text.contains("Always reply in Polish, short."), "{text}");
+        assert!(text.contains("your feedback/language.md"), "{text}");
+        assert!(change_notice(&store, &cfg, "s1").is_none(), "told once");
+
+        // A note of `type: feedback` anywhere is feedback too; a long one is cut to its share.
+        let long = format!("---\ndescription: d\ntype: feedback\n---\n{}", "word ".repeat(FEEDBACK_FILE_MAX));
+        write(&store, &cfg, Some(&cfg.id), "style.md", &long);
+        let text = deliver(&store, &cfg, "s1").and_then(|d| d.text).expect("its feedback");
+        assert!(text.contains("your style.md") && text.len() < FEEDBACK_FILE_MAX + 1_000, "{}", text.len());
+        // Many are cut to the total.
+        for n in 0..8 {
+            write(&store, &cfg, Some(&cfg.id), &format!("feedback/n{n}.md"), &long);
+        }
+        let text = deliver(&store, &cfg, "s1").and_then(|d| d.text).expect("its feedback");
+        assert!(text.len() < FEEDBACK_TOTAL_MAX + 2_000, "{}", text.len());
+
+        // Any other note is only named, as before.
+        write(&store, &cfg, Some(&cfg.id), "travel.md", "---\ndescription: d\n---\nTokyo in May\n");
+        let text = deliver(&store, &cfg, "s1").and_then(|d| d.text).expect("news");
+        assert!(text.contains("Memory updated: your travel.md") && !text.contains("Tokyo"), "{text}");
     }
 
     #[test]

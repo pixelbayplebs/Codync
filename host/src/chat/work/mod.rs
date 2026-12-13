@@ -21,6 +21,7 @@
 pub mod archive;
 pub mod ask_chat;
 pub mod context_use;
+pub mod delegation;
 mod dispatch;
 pub mod external;
 mod fill;
@@ -51,7 +52,7 @@ pub use prompts::Writer;
 pub use prompts::{BRIEF, EACH_TURN, asked, in_thread, relayed, report_notice, report_prompt};
 pub use rename::rename;
 pub use seen::{card_alert_target, mark_seen, user_started};
-pub use sources::{access_of, add_request, add_routine, add_thread, routines_changed, source_of};
+pub use sources::{access_of, add_request, add_routine, add_thread, request_hops, routines_changed, source_of};
 pub use steer::{Steer, cut_in, drop_task, first, retry, start_anyway, stop};
 #[cfg(test)]
 pub use tasks::put_working_for_test;
@@ -905,13 +906,18 @@ fn pick_up(hub: &Arc<Hub>, bot: &str) -> Result<()> {
     age(hub, bot);
     let (resumed, failed, undelivered, recheck) = tasks::change(hub, bot, |tasks| {
         let recheck = worktree::recheck(tasks);
-        // A request lived in the last process (its notices already say it was interrupted): it is never replayed.
-        tasks.retain(|i| i.status.ended() || !matches!(i.source, Source::Request { .. }));
+        // A request lived in the last process (its notices already say it was interrupted): it is never replayed,
+        // unless its thread waits on its team, which answers it once they are back (`delegation`).
+        tasks.retain(|i| {
+            i.status.ended() || !matches!(i.source, Source::Request { .. }) || delegation::waits_on_team(i)
+        });
         // A thread's actor resumes the turn the last process cut off, or takes over the agent it left running (in
-        // the background, which the task waits on); when it won't, nothing of the thread runs.
+        // the background, which the task waits on), or waits on its team; when it won't, nothing of the thread runs.
         let (resumed, cut_off): (Vec<String>, Vec<String>) =
             tasks.iter().filter(|i| i.status == Status::Working).filter_map(|i| i.thread.clone()).partition(|thread| {
-                crate::agent::bot::resumable(&hub.store, thread) || crate::agent::shim::left_running(&hub.store, thread)
+                crate::agent::bot::resumable(&hub.store, thread)
+                    || crate::agent::shim::left_running(&hub.store, thread)
+                    || tasks::of_thread(tasks, thread).is_some_and(delegation::waits_on_team)
             });
         // The reports that never arrived, before this start's own are added.
         let undelivered: Vec<Task> = tasks.iter().filter(|i| i.report.is_some()).cloned().collect();

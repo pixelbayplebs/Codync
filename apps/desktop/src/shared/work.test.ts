@@ -191,6 +191,7 @@ test("how a task stands is why it waits, what its thread does, or how it ended",
   assert.equal(phased('background'), 'In the background')
   assert.equal(phased('awaiting', 'chat'), "Waiting for the chat's answer")
   assert.equal(phased('awaiting', 'resend'), 'Waiting to resend')
+  assert.equal(phased('awaiting', 'team'), 'Waiting for its team')
   assert.equal(phased('settling'), 'Writing its report')
   assert.equal(phased('turn'), 'Reading')
   assert.equal(phased('future'), 'Reading', 'a phase this app does not know says what it did before')

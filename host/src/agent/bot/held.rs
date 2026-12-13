@@ -1,5 +1,5 @@
 //! Why a thread's task goes on past its turn's end ([`Held`]): its messages held for a sign-in or sent again, what the
-//! turn left running in the background (#634), or an answer it waits for (its card's, its chat's).
+//! turn left running in the background (#634), or an answer it waits for (its card's, its chat's, its team's).
 
 use super::Actor;
 use crate::chat::work::Outcome;
@@ -25,6 +25,9 @@ pub(super) enum Held {
     Choice,
     /// Its turn ended while its `ask_chat` question waits: the chat's answer comes as its next message.
     Question,
+    /// Its turn ended while parts of its request it handed the bots that report to its bot are out, or their replies
+    /// wait for it (`chat::work::delegation`): they come as its next turn.
+    Team,
 }
 
 impl Held {
@@ -37,7 +40,7 @@ impl Held {
             Self::Network => Some("Waiting for the network to come back".into()),
             // Its card's question says what it needs (`Actor::needs_after`); `Question` waits on its chat, not the user:
             // its phase says so (`awaiting: chat`).
-            Self::Again | Self::Background | Self::Choice | Self::Question => None,
+            Self::Again | Self::Background | Self::Choice | Self::Question | Self::Team => None,
         }
     }
 }
@@ -61,6 +64,12 @@ impl Actor {
     /// A thread's turn that ended well while its question is open (`request_decision`'s card, `ask_chat`): its task
     /// isn't over, it waits for the answer, which comes as its next message and goes on in a turn of its own.
     fn waits_for_answer(&self, outcome: &Outcome) -> Option<Held> {
+        if self.cfg.is_thread()
+            && matches!(outcome, Outcome::Done(_))
+            && crate::chat::work::delegation::waits(&self.hub.store, &self.cfg)
+        {
+            return Some(Held::Team);
+        }
         if !self.cfg.cards_in_chat() || !self.cfg.in_box() || !matches!(outcome, Outcome::Done(_)) {
             return None;
         }

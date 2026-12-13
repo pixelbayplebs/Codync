@@ -61,6 +61,8 @@ fn rows(
                 // Where its code work is: its default project, else its own folder.
                 "backend": c.backend, "cwd": crate::agent::workspace::work_folder(&c), "projects": c.projects,
                 "status": hub.runtime(&c.id).status,
+                // The team's structure: whom it reports to, and so whose requests it may get handed down.
+                "reportsTo": c.reports_to,
             }),
             computer: None,
             online: true,

@@ -33,8 +33,9 @@ pub struct Requests(pub(super) Mutex<RequestState>);
 pub enum Turn {
     /// A turn in the bot's own chat, `hops` handoffs into a chain (0 for the user's own turn).
     Chat(u8),
-    /// Answering another bot's request: the answer goes back in its reply, so it messages no one.
-    Request,
+    /// Answering another bot's request, `hops` handoffs into its chain: the answer goes back in its reply, so it
+    /// messages only the bots that report to it (`BotConfig::reports_to`), handing them parts of it.
+    Request(u8),
 }
 
 #[derive(Default)]
@@ -52,15 +53,15 @@ pub(super) struct RequestState {
 impl Requests {
     #[cfg(test)]
     pub(super) fn reserve_message(&self, from: &str, cap: Option<usize>) -> Result<u8> {
-        self.reserve_message_in(from, from, cap)
+        self.reserve_message_in(from, from, cap, false)
     }
 
     /// Takes one of `from`'s places for a message it sends from `turn`'s running turn: its own, or that of a thread of
     /// its that acts as it, past none of `cap` (the sender's `limits.waitingRequests`, when on). The chain's hops so
-    /// far are that turn's.
-    pub(super) fn reserve_message_in(&self, from: &str, turn: &str, cap: Option<usize>) -> Result<u8> {
+    /// far are that turn's. `down`: the recipient reports to `from`, which a turn answering a request may message.
+    pub(super) fn reserve_message_in(&self, from: &str, turn: &str, cap: Option<usize>, down: bool) -> Result<u8> {
         let mut state = self.0.locked();
-        let hops = state.next_hop(turn)?;
+        let hops = state.next_hop(turn, down)?;
         let count = state.messages_by_sender.entry(from.to_owned()).or_default();
         if let Some(cap) = cap.filter(|cap| *count >= *cap) {
             return Err(Full(cap).into());
@@ -111,7 +112,7 @@ impl Requests {
 
     /// Whether `bot`'s running turn answers another bot's request.
     pub fn answering(&self, bot: &str) -> bool {
-        matches!(self.0.locked().active.get(bot), Some(Turn::Request))
+        matches!(self.0.locked().active.get(bot), Some(Turn::Request(_)))
     }
 
     /// Whether `bot` has no turn running and its last one answered another bot's request.
@@ -125,7 +126,7 @@ impl Requests {
         // Ended once more (a thread's turn ends with its turn and again with its task): what it answered stays.
         // ponytail: an ended request thread's id stays until the host restarts; drop it with the thread if that grows.
         match state.active.remove(bot) {
-            Some(Turn::Request) => {
+            Some(Turn::Request(_)) => {
                 state.replied.insert(bot.to_owned());
             }
             Some(Turn::Chat(_)) => {
@@ -138,15 +139,16 @@ impl Requests {
 }
 
 impl RequestState {
-    fn next_hop(&self, from: &str) -> Result<u8> {
+    fn next_hop(&self, from: &str, down: bool) -> Result<u8> {
         match self.active.get(from) {
             None if self.replied.contains(from) => bail!(
                 "message_bot works only while your turn runs, and the turn that answered another bot's request is over: its last message has already gone back as the reply, so a later result can't follow it. Next time, wait in the foreground for background work (a subagent, a command) and put its result in that reply"
             ),
             None => bail!("message_bot works only while your turn runs"),
-            Some(Turn::Request) => {
+            Some(&Turn::Request(hops)) if down => Ok(hops.saturating_add(1)),
+            Some(Turn::Request(_)) => {
                 bail!(
-                    "message_bot isn't available while answering another bot's request: say what you need in your reply"
+                    "message_bot isn't available while answering another bot's request, except to the bots that report to you (list_bots shows their reportsTo): say what you need in your reply"
                 )
             }
             Some(&Turn::Chat(hops)) => Ok(hops.saturating_add(1)),
@@ -170,18 +172,26 @@ mod tests {
             u8::MAX,
             "the count stops at its top, the chain doesn't"
         );
-        requests.start_turn("a", Turn::Request);
+        requests.start_turn("a", Turn::Request(0));
         assert_eq!(requests.chain_hops("a"), None);
     }
 
     #[test]
     fn a_bot_answering_a_request_cannot_send() {
         let requests = Requests::default();
-        requests.start_turn("a", Turn::Request);
+        requests.start_turn("a", Turn::Request(0));
         assert!(
             requests.reserve_message("a", None).unwrap_err().to_string().contains("answering another bot's request")
         );
         assert_eq!(requests.0.locked().messages, 0);
+    }
+
+    #[test]
+    fn a_bot_answering_a_request_hands_parts_down_and_the_chain_goes_on_counting() {
+        let requests = Requests::default();
+        requests.start_turn("a", Turn::Request(2));
+        assert_eq!(requests.reserve_message_in("a", "a", None, true).unwrap(), 3);
+        assert_eq!(requests.chain_hops("a"), None, "its own chat's chain is another");
     }
 
     #[test]
@@ -194,7 +204,7 @@ mod tests {
         requests.end_turn("a");
         let refusal = requests.reserve_message("a", None).unwrap_err().to_string();
         assert!(!refusal.contains("already gone back as the reply"), "no request was answered: {refusal}");
-        requests.start_turn("a", Turn::Request);
+        requests.start_turn("a", Turn::Request(0));
         requests.end_turn("a");
         assert!(requests.replied("a"));
         let refusal = requests.reserve_message("a", None).unwrap_err().to_string();

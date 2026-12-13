@@ -108,6 +108,11 @@ impl App {
                 self.memory_moved(&v["bot"]);
             }
             Some("artifact") => self.artifact_changed(&v["artifact"]),
+            Some("delegation") => {
+                if let Some(id) = v["delegation"]["id"].as_str() {
+                    self.delegations.insert(id.to_owned(), v["delegation"].clone());
+                }
+            }
             Some("threadEntry") => self.thread_entries.keep(v["thread"].as_str(), &v["entry"]),
             Some("entry") => {
                 if let Some((bot, e)) = Entry::parse(&v["entry"])

@@ -321,6 +321,8 @@ mod tests {
             thread_of: None,
             max_threads: Some(3),
             worktree_mode: crate::store::WorktreeMode::SideBySide,
+            reports_to: None,
+            max_delegation_rounds: crate::store::DEFAULT_DELEGATION_ROUNDS,
             slow_near_limit: false,
             slow_near_limit_percent: 75,
             pause_near_limit: false,

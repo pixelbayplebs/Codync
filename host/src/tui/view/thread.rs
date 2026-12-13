@@ -348,6 +348,18 @@ pub(super) fn thread_details(buf: &mut Buffer, area: Rect, app: &App, s: &Thread
         let line = format!("{} · {what}", tr("Background"));
         put(buf, inner.x + 2, bottom, room, &truncate(&line, usize::from(room)), t.secondary.patch(t.panel));
     }
+    // And the parts it handed the bots that report to its bot.
+    if let Some(line) = task.and_then(|task| task.thread.as_deref()).and_then(|thread| app.team_line(thread)) {
+        bottom = bottom.saturating_sub(1);
+        put(
+            buf,
+            inner.x + 2,
+            bottom,
+            inner.width.saturating_sub(2),
+            &truncate(&line, usize::from(inner.width.saturating_sub(2))),
+            t.secondary.patch(t.panel),
+        );
+    }
     if bottom < foot {
         bottom = bottom.saturating_sub(1);
         hline(buf, inner.x, bottom, inner.width, t.dim.patch(t.panel));

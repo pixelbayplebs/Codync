@@ -88,6 +88,7 @@ fn is_lost(hub: &Hub, thread: &str) -> bool {
     !matches!(dispatch::thread_state(hub, thread, None), ThreadState::Busy)
         && !crate::agent::bot::resumable(&hub.store, thread)
         && !super::thread::unheard(&hub.store, thread)
+        && !hub.store.bot(thread).ok().flatten().is_some_and(|row| super::delegation::waits(&hub.store, &row.config))
 }
 
 #[cfg(test)]

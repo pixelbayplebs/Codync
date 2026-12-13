@@ -173,6 +173,7 @@ fn phase_words(phase: &Value, awaiting: &Value) -> Option<&'static str> {
         ("awaiting", Some("user")) => Some("Needs you"),
         ("awaiting", Some("chat")) => Some("Waiting for the chat's answer"),
         ("awaiting", Some("resend")) => Some("Waiting to resend"),
+        ("awaiting", Some("team")) => Some("Waiting for its team"),
         ("settling", _) => Some("Writing its report"),
         _ => None,
     }
@@ -667,6 +668,7 @@ mod tests {
         assert_eq!(line(json!("background"), Value::Null), "In the background");
         assert_eq!(line(json!("awaiting"), json!("chat")), "Waiting for the chat's answer");
         assert_eq!(line(json!("awaiting"), json!("resend")), "Waiting to resend");
+        assert_eq!(line(json!("awaiting"), json!("team")), "Waiting for its team");
         assert_eq!(line(json!("settling"), Value::Null), "Writing its report");
         assert_eq!(line(json!("turn"), Value::Null), "Reading files", "a turn's activity says more");
         assert_eq!(line(json!("future"), Value::Null), "Reading files", "one this terminal doesn't know");

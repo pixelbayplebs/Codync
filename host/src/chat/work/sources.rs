@@ -38,6 +38,13 @@ pub fn access_of(hub: &Hub, cfg: &BotConfig) -> Access {
     }
 }
 
+/// The handoffs the request thread `cfg` answers is into its chain (0 for any other thread or bot).
+pub fn request_hops(hub: &Hub, cfg: &BotConfig) -> u8 {
+    super::task_of(&hub.store, cfg)
+        .and_then(|task| hub.work.requests.locked().get(&task.id).map(BotRequest::hops))
+        .unwrap_or(0)
+}
+
 /// `work_added` for a task that came from `source`.
 fn added(hub: &Hub, source: &Source) {
     let properties = json!({"outcome": "added", "after": false, "source": source.kind()});
@@ -180,7 +187,9 @@ pub(super) fn add_thread_by(
 /// was cancelled.
 pub fn add_request(hub: &Arc<Hub>, bot: &str, request: BotRequest) {
     let source = Source::Request { id: request.sender().map(str::to_owned) };
-    let task = Task { source, ..Task::waiting(&title(request.quote()), &request.prompt, None, None, 0) };
+    let request_id = Some(request.id().to_owned());
+    let task =
+        Task { source, request: request_id, ..Task::waiting(&title(request.quote()), &request.prompt, None, None, 0) };
     let (id, source) = (task.id.clone(), task.source.clone());
     hub.work.requests.locked().insert(id.clone(), request);
     if let Err(error) = put(hub, bot, task) {

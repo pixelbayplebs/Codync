@@ -329,3 +329,34 @@ async fn an_export_needs_bots_and_a_file_in_a_folder() {
     drop(hub);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[tokio::test]
+async fn whom_a_bot_reports_to_comes_and_goes_with_an_export() {
+    let (hub, dir) = hub("reports-to");
+    let manifest = json!({
+        "format": "codync-bot-import", "version": 1,
+        "agents": [
+            {"key": "dev", "name": "Dev", "description": "Builds.", "reportsTo": "pm"},
+            {"key": "pm", "name": "PM", "description": "Plans."},
+            {"key": "lost", "name": "Lost", "description": "x", "reportsTo": "nobody"}
+        ],
+    })
+    .to_string();
+    let source = zip(&[("codync-import.json", manifest.as_bytes())]);
+    let done = super::apply(&hub, &json!({"path": source})).await.unwrap();
+    std::fs::remove_file(source).unwrap();
+    let id = |name: &str| {
+        done["bots"].as_array().unwrap().iter().find(|b| b["name"] == name).unwrap()["id"].as_str().unwrap().to_owned()
+    };
+    let reports = |name: &str| hub.store.bot(&id(name)).unwrap().unwrap().config.reports_to;
+    assert_eq!(reports("Dev"), Some(id("PM")), "named by key, set once both bots are made");
+    assert_eq!(reports("Lost"), None, "a key the file doesn't have: {done}");
+
+    let out = dir.join("export.zip");
+    super::export(&hub, &json!({"path": out})).await.unwrap();
+    let plan = manifest::read(&mut Archive::open(&out).unwrap(), 1_700_000_000_000).unwrap();
+    let key = |name: &str| plan.bots.iter().find(|b| b.name == name).unwrap();
+    assert_eq!(key("Dev").reports_to.as_deref(), Some(key("PM").key.as_str()));
+    drop(hub);
+    let _ = std::fs::remove_dir_all(dir);
+}

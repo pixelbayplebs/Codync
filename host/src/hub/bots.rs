@@ -1,6 +1,6 @@
 //! Creating, changing and deleting bots.
 
-use super::{Hub, patch, projects, sections, validate};
+use super::{Hub, patch, projects, reports_to, sections, validate};
 use crate::LockExt;
 use crate::agent::bot::Cmd;
 use crate::store::BotConfig;
@@ -18,6 +18,7 @@ impl Hub {
         cfg.dream_models.retain(|agent, _| codync_agent::backends::is_known(agent));
         cfg.section = sections::normalize_section(cfg.section.as_deref())?;
         projects::settle(cfg, before)?;
+        reports_to::settle(&self.store, cfg, before)?;
         // ponytail: validated under the lock, so a workspace folder on a hung network share (its `is_dir`)
         // stalls every bot's events until it answers. Upgrade: build and validate outside the lock from a
         // snapshot, then save under it only if the stored config is unchanged (compare the serialized configs,

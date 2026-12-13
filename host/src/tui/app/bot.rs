@@ -71,6 +71,9 @@ pub struct Bot {
     pub computer: bool,
     /// It creates bots and changes any bot's setup (`chat::manage`); `None` from a host without it.
     pub manage_team: Option<bool>,
+    /// The bot it reports to (`reportsTo`, inner `None` for no one); `None` from a host without the team structure.
+    #[expect(clippy::option_option, reason = "outer: the host has the field at all; inner: whom it names")]
+    pub reports_to: Option<Option<String>>,
     /// `None`: the host has no per-bot network switches.
     pub offered_to_network: Option<bool>,
     pub reachable_by_assistants: Option<bool>,
@@ -335,6 +338,7 @@ impl Bot {
             notify: v["notify"].as_bool().unwrap_or(true),
             computer: v["computer"].as_bool().unwrap_or(false),
             manage_team: v["manageTeam"].as_bool(),
+            reports_to: v["maxDelegationRounds"].is_u64().then(|| v["reportsTo"].as_str().map(str::to_owned)),
             offered_to_network: v["offeredToNetwork"].as_bool(),
             reachable_by_assistants: v["reachableByAssistants"].as_bool(),
             created_by: v["createdBy"].as_str().map(str::to_owned),

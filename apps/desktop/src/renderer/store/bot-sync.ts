@@ -367,6 +367,9 @@ export class BotSync extends BotMirror {
       case 'artifact':
         this.artifacts.upsert(event.artifact)
         break
+      case 'delegation':
+        this.delegations = { ...this.delegations, [event.delegation.id]: event.delegation }
+        break
       case 'screen':
         this.screen = event.screen
         break

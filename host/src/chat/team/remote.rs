@@ -371,8 +371,15 @@ fn open_request(
     session: Option<(&Session, u8, String)>,
 ) -> Result<(String, String)> {
     let heading = format!("Messaged {peer}: {body}");
-    let exchange =
-        Exchange { request: id, source: &source.id, target: address, text: body, peer_name: Some(peer), hops: None };
+    let exchange = Exchange {
+        request: id,
+        source: &source.id,
+        target: address,
+        text: body,
+        peer_name: Some(peer),
+        hops: None,
+        thread: None,
+    };
     let entry = exchange.notice(hub, &source.id, &heading, false)?;
     let to = ReplyTo::Bot { id: source.id.clone(), entry: entry.clone() };
     let (session, hops) =
@@ -593,10 +600,11 @@ fn requested(
         text: &m.body,
         peer_name: Some(&peer),
         hops: None,
+        thread: None,
     };
     lifetime.entries.push(exchange.notice(hub, &target.id, &format!("Message from {peer}: {}", m.body), true)?);
     let who = format!("{peer}, an agent on another of the user's computers,");
-    lifetime.deliver(&target.id, access, request_prompt(&who, &peer, access, &m.body))
+    lifetime.deliver(&target.id, access, request_prompt(&who, &peer, access, &m.body, &super::reports(hub, &target.id)))
 }
 
 /// A letter that starts no turn: the bot's chat shows it.

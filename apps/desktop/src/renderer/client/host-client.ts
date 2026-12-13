@@ -1,5 +1,6 @@
 import type { CallError, RelayAbsence, RelayPresence, VersionRefusal } from '@shared/ipc'
 import { parseAgentSetups, type AgentSetup } from '@shared/agent-setups'
+import { parseDelegation, type Delegation } from '@shared/delegations'
 import {
   normalizeBot,
   normalizeScreen,
@@ -139,6 +140,8 @@ export type HostEvent =
   | { type: 'models'; backend: string; loginProfile: string | null; models: AgentModels }
   /** An artifact was published, updated or renamed (the catch-up replays it too). */
   | { type: 'artifact'; artifact: Artifact }
+  /** A request between this computer's bots moved (the catch-up replays it too). */
+  | { type: 'delegation'; delegation: Delegation }
   | { type: 'screen'; screen: ScreenState }
   | { type: 'accessRequests'; requests: AccessRequest[] }
   | { type: 'pairingRequests'; requests: PairingRequest[] }
@@ -216,6 +219,10 @@ export function parseEvent(line: string): HostEvent | null {
     case 'artifact': {
       const artifact = raw.artifact as Artifact | undefined
       return artifact && typeof artifact.id === 'string' && typeof artifact.botId === 'string' ? { type, artifact } : null
+    }
+    case 'delegation': {
+      const delegation = parseDelegation(raw.delegation)
+      return delegation ? { type, delegation } : null
     }
     case 'screen': {
       const screen = normalizeScreen(raw.screen as ScreenState | undefined)

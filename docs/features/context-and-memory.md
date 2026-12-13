@@ -119,7 +119,11 @@ Claude Code's own memory; the rules live in the `codync-mem` crate, and `chat/me
   change (the bot's, another bot's in "yours", dreaming's, an edit on the computer) reaches each session of the
   bots that see it on its next message as one line in a `<memory_update>`, naming the files that changed and never
   their content (`Memory updated: shared MEMORY.md, your travel.md. Read the file if it matters now.`, at most five
-  named); the opening tells the bot to read them when they matter. When the revision moved but no file the session
+  named); the opening tells the bot to read them when they matter. Feedback notes are the exception: a changed note
+  in a `feedback/` folder or with `type: feedback` in its frontmatter comes whole in that `<memory_update>`
+  ("Feedback saved to memory: follow it from now on.", at most 4,000 bytes a note and 12,000 in all, the rest cut
+  with a pointer to the file), also to the session that wrote it, so a rule the user just gave ("always reply in
+  Polish") holds from the next turn on (`host/src/chat/memory/feedback.rs`, `memory.feedback.<bot>.<session>`). When the revision moved but no file the session
   sees changed (another bot's own memory), nothing is said (`memory_notice` `outcome: unchanged`). A session that
   opened before the bot's first memory change is told what changed after it (`memory.base.<bot>`). When the user turns
   the shared memory on or off for a bot, each of its sessions is told so in one line on its next message

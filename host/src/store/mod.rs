@@ -23,9 +23,12 @@ pub use entries::INTERRUPTED;
 pub use limits::{Limit, LimitKey, Limits, Scale};
 pub use model::{
     AVATAR_COLORS, AVATAR_SHAPES, BRAKE_PERCENTS, BRAKE_STEP, BotConfig, BotKind, BotRow, DEFAULT_THREADS,
-    DreamModelRule, Entry, EntryKind, Fallback, GROUP_CHAT_PREFIX, Lane, MAX_THREADS, ProjectChoice, THREAD_PREFIX,
-    WorktreeMode, is_group_chat_id, is_side_id, message_text, run_session_key,
+    DreamModelRule, Entry, EntryKind, Fallback, GROUP_CHAT_PREFIX, Lane, MAX_DELEGATION_ROUNDS, MAX_THREADS,
+    ProjectChoice, THREAD_PREFIX, WorktreeMode, is_group_chat_id, is_side_id, message_text, run_session_key,
 };
+// Only tests build a `BotConfig` by hand; serde fills it in everywhere else.
+#[cfg(test)]
+pub use model::DEFAULT_DELEGATION_ROUNDS;
 pub use plans::Plan;
 pub use schema::SCHEMA;
 

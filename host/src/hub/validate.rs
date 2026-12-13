@@ -34,6 +34,9 @@ pub(crate) fn validate(cfg: &BotConfig) -> Result<()> {
     if cfg.max_threads.is_some_and(|n| !(1..=crate::store::MAX_THREADS).contains(&n)) {
         bail!("maxThreads is 1 to {}, or null for no limit", crate::store::MAX_THREADS);
     }
+    if !(1..=crate::store::MAX_DELEGATION_ROUNDS).contains(&cfg.max_delegation_rounds) {
+        bail!("maxDelegationRounds is 1 to {}", crate::store::MAX_DELEGATION_ROUNDS);
+    }
     let (brakes, step) = (crate::store::BRAKE_PERCENTS, crate::store::BRAKE_STEP);
     if [cfg.slow_near_limit_percent, cfg.pause_near_limit_percent].iter().any(|p| !brakes.contains(p) || p % step != 0)
     {

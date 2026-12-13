@@ -91,6 +91,7 @@
     "event:bot.bot.limits.watchdogWakes.on": "bool",
     "event:bot.bot.manageTeam": "bool",
     "event:bot.bot.managedWorkspace": "bool",
+    "event:bot.bot.maxDelegationRounds": "number",
     "event:bot.bot.maxThreads": "number",
     "event:bot.bot.members": "array",
     "event:bot.bot.memoryRev": "number",

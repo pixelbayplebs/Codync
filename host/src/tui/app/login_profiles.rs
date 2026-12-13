@@ -49,6 +49,7 @@ impl App {
                 f.projects.iter().flatten().any(|p| bot.is_some_and(|b| b.git_project(p)))
             }
             Field::ThreadSettings => f.has_thread_settings,
+            Field::ReportsTo => f.reports_to.is_some(),
             Field::ThreadAgent | Field::ThreadFallbacks => f.thread_agent.is_some(),
             _ => true,
         }

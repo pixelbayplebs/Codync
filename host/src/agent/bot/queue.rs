@@ -63,6 +63,10 @@ impl Actor {
             }
             // A task in its box, so the chat stays free.
             Cmd::BotRequest(request) => work::add_request(&self.hub, &self.cfg.id, request),
+            // A lead's thread takes its team's replies in one turn, once every part it handed down is back.
+            Cmd::BotReply(reply) if self.cfg.is_thread() && self.holds_replies(&reply) => {
+                self.queue.push_back(Queued::BotReply(reply));
+            }
             Cmd::BotReply(reply) => self.enqueue(Queued::BotReply(reply), done_tx).await,
             Cmd::Prompt { text, call } => self.enqueue(Queued::Prompt { text, call }, done_tx).await,
             Cmd::SendToUser { text, quote, reply } => {
@@ -234,6 +238,18 @@ impl Actor {
         true
     }
 
+    /// Whether this thread holds `reply` with the others it has: a part it handed down is still out, or one came back
+    /// whose reply hasn't reached it yet (`chat::work::delegation`).
+    fn holds_replies(&self, reply: &crate::chat::team::BotReply) -> bool {
+        let mut queued: Vec<&str> = self
+            .queue
+            .iter()
+            .filter_map(|q| if let Queued::BotReply(r) = q { Some(r.request_id()) } else { None })
+            .collect();
+        queued.push(reply.request_id());
+        work::delegation::holds(&self.hub.store, &self.cfg, &queued)
+    }
+
     /// Queues `item`, and starts it right away when the bot is free.
     async fn enqueue(&mut self, item: Queued, done_tx: &mpsc::UnboundedSender<Done>) {
         self.queue.push_back(item);
@@ -247,7 +263,9 @@ impl Actor {
         // A thread whose task waits between turns for an answer (its card's, its chat's) has no turn to cancel.
         let waited = self.turn.is_none()
             && self.cfg.is_thread()
-            && (self.open_card.is_some() || work::ask_chat::waits(&self.hub, &self.cfg.id));
+            && (self.open_card.is_some()
+                || work::ask_chat::waits(&self.hub, &self.cfg.id)
+                || work::delegation::waits(&self.hub.store, &self.cfg));
         // Stop means "stop everything": the question the bot left open goes too.
         self.expire_open_card(crate::chat::decision::Expiry::Stopped);
         if let Err(error) = self.hub.routines.drop_queued_follow_ups(&self.hub, &self.cfg.id) {
@@ -384,7 +402,9 @@ impl Actor {
                     let access = replies.first().map_or(Access::Allow, crate::chat::team::BotReply::access);
                     self.hub.ceilings.set(&self.cfg.id, access);
                     self.reply_hops = replies.iter().map(crate::chat::team::BotReply::hops).max();
-                    let prompt = crate::chat::team::reply_prompt(&replies, access);
+                    // A lead's thread reviews its team's results for the bot that asked it.
+                    let asker = work::delegation::asker(&self.hub, &self.cfg);
+                    let prompt = crate::chat::team::reply_prompt(&replies, access, asker.as_deref());
                     let result = self.start_turn(main.clone(), &[], &prompt, false, done_tx).await;
                     let started = result.is_ok();
                     if let Err(e) = result {
@@ -395,6 +415,9 @@ impl Actor {
                     // one write that takes them also marks it running.
                     let running = (started && self.resumes()).then(|| self.inflight_row(true));
                     crate::chat::team::relayed(&self.hub, &replies, running.as_slice());
+                    if started && asker.is_some() {
+                        work::delegation::taken(&self.hub, &self.cfg);
+                    }
                     continue;
                 }
                 Some(Queued::TaskReport(_)) => {

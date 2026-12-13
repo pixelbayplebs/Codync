@@ -82,17 +82,27 @@ fn settle(hub: &Arc<Hub>, notices: &[Entry]) {
     let recipient = visible_bot(hub, target);
     let name = recipient.as_ref().map_or_else(|_| hub.bot_name(target), |cfg| cfg.name.clone());
     hub.team.readmit(source);
-    let back = Back::Local { sender: source.to_owned() };
+    let thread = message["sourceThread"].as_str().map(str::to_owned);
+    let back = Back::Local { sender: source.to_owned(), thread };
     let mut lifetime = MessageLifetime::new(hub, id, text, back, &name, hops);
     lifetime.entries = notices.iter().map(|notice| notice.id.clone()).collect();
     lifetime.admitted = true;
     let started = notices.iter().any(|notice| notice.data["status"] == "sent");
+    // The recipient's thread waits on its team for this request: it goes on, and answers it once they are back.
+    let waits =
+        recipient.as_ref().ok().and_then(|cfg| crate::chat::work::delegation::waiting_on(&hub.store, &cfg.id, id));
+    if started && let (Ok(cfg), Some(task)) = (&recipient, waits) {
+        lifetime.start();
+        let request = super::BotRequest { prompt: text.to_owned(), access: Access::Allow, lifetime };
+        crate::chat::work::delegation::give_back(hub, &cfg.id, &task, request);
+        return;
+    }
     match recipient {
         Ok(_) if started => lifetime.end(RequestStatus::Failed, INTERRUPTED, None, Err(INTERRUPTED.to_owned())),
         Ok(cfg) => {
             let sender = hub.bot_name(source);
             let who = format!("Another Codync bot, {sender},");
-            let prompt = request_prompt(&who, &sender, Access::Allow, text);
+            let prompt = request_prompt(&who, &sender, Access::Allow, text, &super::reports(hub, &cfg.id));
             // Not taken: the lifetime ends it, and the sender hears so.
             if let Err(error) = lifetime.deliver(&cfg.id, Access::Allow, prompt) {
                 tracing::warn!(request = id, error = format!("{error:#}"), "couldn't send a bot request again");
@@ -128,8 +138,11 @@ fn relay(hub: &Hub, notice: &Entry) {
         access: Access::Allow,
         entry: Some(notice.id.clone()),
     };
+    // A part a lead's thread handed down goes back to it while it waits.
+    let thread = message["sourceThread"].as_str();
+    let to = thread.filter(|thread| crate::chat::work::delegation::returned_to(&hub.store, sender, thread, id));
     // A sender that was deleted has no turn to take it.
-    if let Err(cmd) = hub.offer_cmd(sender, Cmd::BotReply(reply))
+    if let Err(cmd) = hub.offer_cmd(to.unwrap_or(sender), Cmd::BotReply(reply))
         && let Cmd::BotReply(reply) = *cmd
     {
         relayed(hub, &[reply], &[]);

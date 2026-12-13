@@ -250,6 +250,16 @@ def prompt(request):
         }})
     while "BLOCK" in text and not pathlib.Path("release").exists() and not cancel.wait(0.01):
         pass
+    answer = pathlib.Path("answer")
+    if "BLOCK" in text and answer.exists():
+        # A host unit test made this turn's tool call itself (it has no codync-host to run the MCP servers) and
+        # wrote what the agent answers: this turn replies with it, and the next BLOCK turn blocks again.
+        reply = answer.read_text(encoding="utf-8")
+        answer.unlink()
+        pathlib.Path("release").unlink()
+        update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": reply}})
+        send({"id": request["id"], "result": {"stopReason": "end_turn"}})
+        return
     if "PERMISSION" in text:
         # The answer is this turn's, once the user's card is answered (or it is cancelled).
         while not cancel.is_set() and not permission.wait(0.01):
