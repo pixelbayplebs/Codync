@@ -60,17 +60,30 @@ fn is_loopback(ip: IpAddr) -> bool {
 
 /// The bearer token only works from this computer; phones use the E2E channel.
 fn authorized(hub: &Hub, headers: &HeaderMap, peer: SocketAddr) -> bool {
+    matches!(caller(hub, headers, peer), Some(Caller::Local))
+}
+
+/// Who a request from this computer is: its own apps (the host's token), or a program with an API token (the
+/// public API); `None` from anywhere else or with any other token.
+fn caller(hub: &Hub, headers: &HeaderMap, peer: SocketAddr) -> Option<Caller> {
     let given = headers
         .get("authorization")
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.strip_prefix("Bearer "))
         .unwrap_or_default();
-    let local = is_loopback(peer.ip());
-    let ok = local && crypto::ct_eq(given.as_bytes(), hub.token.as_bytes());
-    if local && !ok && !given.is_empty() {
+    if !is_loopback(peer.ip()) {
+        return None;
+    }
+    if crypto::ct_eq(given.as_bytes(), hub.token.as_bytes()) {
+        return Some(Caller::Local);
+    }
+    if let Some(token) = crate::public_api::tokens::verify(&hub.store, given) {
+        return Some(Caller::Token { id: token.id, scope: token.scope });
+    }
+    if !given.is_empty() {
         report_rejected_token(hub);
     }
-    ok
+    None
 }
 
 /// A program on this computer sent a token this host doesn't hold: most often another user's Codync on the same
@@ -160,15 +173,15 @@ async fn command(
     body: Bytes,
 ) -> Result<Json<Value>, ApiError> {
     // The token is checked before the body is even looked at.
-    if !authorized(&hub, &headers, peer) {
+    let Some(caller) = caller(&hub, &headers, peer) else {
         return Err(unauthorized());
-    }
+    };
     let body = if body.is_empty() {
         Value::Null
     } else {
         serde_json::from_slice(&body).map_err(|e| ApiError(StatusCode::BAD_REQUEST, format!("invalid JSON: {e}")))?
     };
-    dispatch(&hub, &Caller::Local, &method, body).await.map(Json).map_err(|e| {
+    dispatch(&hub, &caller, &method, body).await.map(Json).map_err(|e| {
         let (status, message) = error_status(&e);
         ApiError(status, message)
     })

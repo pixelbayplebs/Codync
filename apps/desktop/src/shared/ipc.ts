@@ -360,6 +360,9 @@ export interface CodyncBridge {
     showInDock(): Promise<boolean>
     setShowInDock(on: boolean): Promise<boolean>
     launchAtLogin(): Promise<boolean>
+    /** Whether the app restarts this computer's host when it stops answering (off: `watchdog.pause`). */
+    hostWatchdog(): Promise<boolean>
+    setHostWatchdog(on: boolean): Promise<boolean>
     openSettings(url: string): void
     /**
      * Opens `url` in the system browser and resolves with the URL it returns to on `scheme`

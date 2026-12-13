@@ -1,7 +1,7 @@
 //! A routine body as `save` takes it, checked before anything is saved; `chat::manage` checks one this way before
 //! its approval card goes up.
 
-use super::{Routine, Routines, ScheduleDraft, State, Trigger, own, required};
+use super::{Routine, Routines, ScheduleDraft, State, Trigger, own, required, schedule::MAX_JITTER};
 use crate::{LockExt, store::now_ms};
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
@@ -13,6 +13,8 @@ pub struct Checked {
     pub triggers: Vec<Trigger>,
     pub timeout: Option<u64>,
     pub folder: Folder,
+    /// `jitterSeconds`; none: as it was.
+    pub jitter: Option<u32>,
 }
 
 impl Checked {
@@ -40,7 +42,25 @@ impl Checked {
                     .context("timeoutSeconds must be an integer between 1 and 86400")
             })
             .transpose()?;
-        Ok(Self { name: name.into(), instruction: instruction.into(), triggers, timeout, folder: folder(body)? })
+        let jitter = body
+            .get("jitterSeconds")
+            .map(|value| {
+                value
+                    .as_u64()
+                    .or_else(|| value.as_str()?.parse::<u64>().ok())
+                    .and_then(|seconds| u32::try_from(seconds).ok())
+                    .filter(|seconds| *seconds <= MAX_JITTER)
+                    .context("jitterSeconds must be an integer between 0 and 3600")
+            })
+            .transpose()?;
+        Ok(Self {
+            name: name.into(),
+            instruction: instruction.into(),
+            triggers,
+            timeout,
+            folder: folder(body)?,
+            jitter,
+        })
     }
 }
 

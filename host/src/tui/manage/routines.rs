@@ -66,6 +66,7 @@ impl App {
                     name: Editor::default(),
                     instruction: Editor::default(),
                     when: Editor::default(),
+                    delay: Editor::default(),
                     folder: self.routine_folder.then(Editor::default),
                     original: Value::Null,
                     original_text: String::new(),
@@ -88,6 +89,9 @@ impl App {
                     name: Editor::with(&s(r, "name")),
                     instruction: Editor::with(&s(r, "instruction")),
                     when: Editor::with(text.as_deref().unwrap_or_default()),
+                    delay: Editor::with(
+                        &r["jitterSeconds"].as_u64().filter(|s| *s > 0).map(|s| s.to_string()).unwrap_or_default(),
+                    ),
                     folder: self.routine_folder.then(|| Editor::with(r["folder"].as_str().unwrap_or_default())),
                     original: if text.is_some() { Value::Null } else { triggers },
                     original_text,
@@ -210,7 +214,7 @@ impl RoutineForm {
         if self.folder.is_some() {
             out.push(RoutineField::Folder);
         }
-        out.push(RoutineField::When);
+        out.extend([RoutineField::When, RoutineField::Delay]);
         out
     }
 
@@ -226,6 +230,7 @@ impl RoutineForm {
             RoutineField::Instruction => Some(&mut self.instruction),
             RoutineField::Folder => self.folder.as_mut(),
             RoutineField::When => Some(&mut self.when),
+            RoutineField::Delay => Some(&mut self.delay),
         }
     }
 
@@ -240,6 +245,11 @@ impl RoutineForm {
         if let Some(folder) = &self.folder {
             let path = &folder.text;
             body["folder"] = if path.trim().is_empty() { Value::Null } else { path.as_str().into() };
+        }
+        // The host checks it (whole seconds, at most an hour) and applies it to a schedule only.
+        let delay = self.delay.text.trim();
+        if !delay.is_empty() {
+            body["jitterSeconds"] = delay.into();
         }
         body
     }
@@ -261,6 +271,7 @@ mod tests {
             name: Editor::with("Digest"),
             instruction: Editor::with("Sum up"),
             when: Editor::default(),
+            delay: Editor::default(),
             folder: folder.map(Editor::with),
             original: Value::Null,
             original_text: String::new(),
@@ -280,17 +291,26 @@ mod tests {
     }
 
     #[test]
+    fn a_typed_delay_goes_as_typed_and_an_empty_one_keeps_the_routines() {
+        let triggers = json!([]);
+        let mut f = form(None);
+        assert!(f.body(&triggers).get("jitterSeconds").is_none());
+        f.delay = Editor::with(" 300 ");
+        assert_eq!(f.body(&triggers)["jitterSeconds"], "300");
+    }
+
+    #[test]
     fn tab_visits_the_folder_only_when_the_host_has_it() {
-        use RoutineField::{Folder, Instruction, Name, When};
+        use RoutineField::{Delay, Folder, Instruction, Name, When};
         let mut f = form(Some(""));
         let mut seen = Vec::new();
-        for _ in 0..4 {
+        for _ in 0..5 {
             f.step(1);
             seen.push(f.field);
         }
-        assert_eq!(seen, [Instruction, Folder, When, Name]);
+        assert_eq!(seen, [Instruction, Folder, When, Delay, Name]);
         f.step(-1);
-        assert_eq!(f.field, When);
+        assert_eq!(f.field, Delay);
         let mut old = form(None);
         old.field = Instruction;
         old.step(1);

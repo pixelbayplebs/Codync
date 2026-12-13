@@ -35,6 +35,7 @@ export function RoutineEditorView({ botId, routine, saved }: {
   const [instruction, setInstruction] = useState(routine?.instruction ?? '')
   const [schedule, setSchedule] = useState<RoutineScheduleDraft>(emptyDraft)
   const [timeout, setTimeoutText] = useState(String(routine?.timeoutSeconds ?? 3600))
+  const [jitter, setJitter] = useState(String(routine?.jitterSeconds ?? 0))
   const [folder, setFolder] = useState<string | null>(routine?.folder ?? null)
   const [pickingFolder, setPickingFolder] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -120,6 +121,7 @@ export function RoutineEditorView({ botId, routine, saved }: {
         instruction,
         schedule,
         timeoutSeconds: timeout,
+        ...(schedule.kind === 'cron' ? { jitterSeconds: jitter } : {}),
         ...folderField(folder, target.routinesHaveFolders),
       })
       // Moved to another profile: it's no longer this one's.
@@ -221,14 +223,22 @@ export function RoutineEditorView({ botId, routine, saved }: {
                 {!advanced ? <Text tone="tertiary">{tr('Timeout {time}').replaceAll('{time}', () => durationText(timeout, durationLocale))}</Text> : null}
               </button>
               {advanced ? (
-                <div className="routine-fade">
+                <VStack gap={10} className="routine-fade">
                   <CardSection footer="A run is stopped after this long. 1 second to 24 hours.">
                     <LabeledRow label="Timeout">
                       <input className="schedule-input routine-timeout" aria-label={tr('Timeout in seconds')} value={timeout} placeholder="3600" onChange={(e) => setTimeoutText(e.target.value)} />
                       <Text size="callout" tone="secondary">{tr(`seconds`)}</Text>
                     </LabeledRow>
                   </CardSection>
-                </div>
+                  {schedule.kind === 'cron' ? (
+                    <CardSection footer="A scheduled run starts up to this long after its time, at random. Up to 1 hour.">
+                      <LabeledRow label="Random delay">
+                        <input className="schedule-input routine-timeout" aria-label={tr('Random delay in seconds')} value={jitter} placeholder="0" onChange={(e) => setJitter(e.target.value)} />
+                        <Text size="callout" tone="secondary">{tr(`seconds`)}</Text>
+                      </LabeledRow>
+                    </CardSection>
+                  ) : null}
+                </VStack>
               ) : null}
             </VStack>
           </VStack>

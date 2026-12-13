@@ -113,7 +113,7 @@ function LiveDecision({ entry }: { entry: Entry }) {
       entry={entry}
       answering={store.answering.get(entry.id) ?? null}
       respond={(option) => store.decide(entry, option)}
-      reply={(text) => store.send(text, entry.botId)}
+      reply={(text) => store.ownAnswer(entry, text)}
     />
   )
 }

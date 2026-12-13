@@ -2961,5 +2961,21 @@
   "Sign in to see this login's connectors": "登录后才能看到此登录的连接器",
   "Couldn't load this login's connectors.": "无法读取此登录的连接器。",
   "Needs authentication": "需要验证",
-  "Failed to connect": "连接失败"
+  "Failed to connect": "连接失败",
+  "Random delay": "随机延迟",
+  "Random delay in seconds": "随机延迟（秒）",
+  "A scheduled run starts up to this long after its time, at random. Up to 1 hour.": "按计划的运行会在预定时间后这段时间内随机开始。最长 1 小时。",
+  "Restart Codync when it stops": "停止时重新启动 Codync",
+  "When this computer stops answering, the app starts it again once the computer has settled.": "这台电脑停止响应时，App 会在电脑稳定后重新启动它。",
+  "After a restart, tell": "重新启动后通知",
+  "That bot hears that the computer restarted, to pick up interrupted work.": "该机器人会收到电脑已重新启动的消息，以继续被中断的工作。",
+  "No one": "不通知",
+  "API tokens": "API 令牌",
+  "Make an API token": "创建 API 令牌",
+  "Revoke token": "撤销令牌",
+  "Edit bots": "编辑机器人",
+  "Never used": "从未使用",
+  "Last used {date}": "上次使用 {date}",
+  "Programs on this computer use them on Codync's local API. A token never changes a bot's permissions, model or tools.": "这台电脑上的程序用它们访问 Codync 的本地 API。令牌绝不会更改机器人的权限、模型或工具。",
+  "Read only reads; Edit bots also changes bots and routines and sends messages; Admin also deletes, imports and changes settings.": "只读仅读取；编辑机器人还可更改机器人和例程并发送消息；管理员还可删除、导入和更改设置。"
 }

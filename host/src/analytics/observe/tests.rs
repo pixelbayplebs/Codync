@@ -149,6 +149,10 @@ fn a_saved_routine_reports_whether_it_has_a_folder_of_its_own_kept_or_set() {
     let folder = |answer: Value| answered(event, p.clone(), &answer).expect("reported")["folder"].clone();
     assert_eq!(folder(json!({"routine": {"folder": "/work/site"}})), true);
     assert_eq!(folder(json!({"routine": {"folder": null}})), false);
+    let jittered = |answer: Value| answered(event, p.clone(), &answer).expect("reported")["jittered"].clone();
+    assert_eq!(jittered(json!({"routine": {"jitterSeconds": 300}})), true, "never how long");
+    assert_eq!(jittered(json!({"routine": {"jitterSeconds": 0}})), false);
+    assert_eq!(jittered(json!({"routine": {}})), false);
 }
 
 #[test]

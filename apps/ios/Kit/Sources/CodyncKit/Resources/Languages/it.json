@@ -2961,5 +2961,21 @@
   "Sign in to see this login's connectors": "Accedi per vedere i connettori di questo accesso",
   "Couldn't load this login's connectors.": "Impossibile caricare i connettori di questo accesso.",
   "Needs authentication": "Autenticazione richiesta",
-  "Failed to connect": "Connessione non riuscita"
+  "Failed to connect": "Connessione non riuscita",
+  "Random delay": "Ritardo casuale",
+  "Random delay in seconds": "Ritardo casuale in secondi",
+  "A scheduled run starts up to this long after its time, at random. Up to 1 hour.": "Un'esecuzione pianificata parte fino a questo tempo dopo l'orario, a caso. Fino a 1 ora.",
+  "Restart Codync when it stops": "Riavvia Codync quando si ferma",
+  "When this computer stops answering, the app starts it again once the computer has settled.": "Quando questo computer smette di rispondere, l’app lo riavvia appena il computer si è stabilizzato.",
+  "After a restart, tell": "Dopo un riavvio, avvisa",
+  "That bot hears that the computer restarted, to pick up interrupted work.": "Quel bot saprà che il computer si è riavviato, per riprendere il lavoro interrotto.",
+  "No one": "Nessuno",
+  "API tokens": "Token API",
+  "Make an API token": "Crea un token API",
+  "Revoke token": "Revoca token",
+  "Edit bots": "Modifica bot",
+  "Never used": "Mai usato",
+  "Last used {date}": "Ultimo uso {date}",
+  "Programs on this computer use them on Codync's local API. A token never changes a bot's permissions, model or tools.": "I programmi di questo computer li usano sull’API locale di Codync. Un token non cambia mai i permessi, il modello o gli strumenti di un bot.",
+  "Read only reads; Edit bots also changes bots and routines and sends messages; Admin also deletes, imports and changes settings.": "Sola lettura legge; Modifica bot cambia anche bot e routine e invia messaggi; Admin elimina, importa e cambia anche le impostazioni."
 }

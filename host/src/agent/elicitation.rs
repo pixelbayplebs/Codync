@@ -1,6 +1,8 @@
 //! ACP `elicitation/create` (unstable in ACP v1): an agent's own question to the user, apart from tool permissions.
 //! A form with one field that a choice card (`chat::decision`) can show waits there for the user, whatever the bot's
-//! approval setting: free text, one of a few options, or yes/no. Anything else is declined, never answered for them.
+//! approval setting: free text, one of a few options (or beside them, the user's own words: `anyOf` the options and
+//! any string, as the native adapters ask Claude Code's `AskUserQuestion` and Codex's questions), or yes/no. Anything
+//! else is declined, never answered for them.
 
 use crate::chat::decision::{self, Answers};
 use crate::hub::Hub;
@@ -25,6 +27,12 @@ pub struct Form {
     options: Vec<(String, Value)>,
     /// The option the field's `default` names, shown as suggested (never picked for the user).
     default: Option<usize>,
+    /// Besides an option, the user's own words answer it (`anyOf` with any string).
+    own_words: bool,
+    /// The field's `title`: a short label for the question.
+    header: Option<String>,
+    /// What each option means (its `description`), by index.
+    details: Vec<Option<String>>,
 }
 
 impl Form {
@@ -42,15 +50,20 @@ impl Form {
         let Some((key, field)) = properties.filter(|p| p.len() == 1).and_then(|p| p.iter().next()) else {
             return Err(Declined::Fields);
         };
-        let options = match field["type"].as_str() {
+        let offered = match field["type"].as_str() {
             Some("string") => string_options(field)?,
-            Some("boolean") => YES_NO.iter().map(|(label, value)| ((*label).to_owned(), (*value).into())).collect(),
+            Some("boolean") => Offered {
+                options: YES_NO.iter().map(|(label, value)| ((*label).to_owned(), (*value).into())).collect(),
+                ..Offered::default()
+            },
             Some("number" | "integer") => return Err(Declined::Number),
             Some("array") => return Err(Declined::MultiSelect),
             _ => return Err(Declined::OtherType),
         };
+        let Offered { options, own_words, details } = offered;
         let default = options.iter().position(|(_, value)| *value == field["default"]);
-        Ok(Self { message: message.to_owned(), key: key.clone(), options, default })
+        let header = field["title"].as_str().map(str::trim).filter(|t| !t.is_empty()).map(str::to_owned);
+        Ok(Self { message: message.to_owned(), key: key.clone(), options, default, own_words, header, details })
     }
 
     /// Only the user's own words answer it: a card with no options.
@@ -58,11 +71,21 @@ impl Form {
         self.options.is_empty()
     }
 
-    /// The pending choice card's data.
+    /// The pending choice card's data, marked as the agent's question (`respondQuestion` answers it), with its header
+    /// and what each option means when the agent gave them.
     pub fn card(&self) -> Value {
         let labels: Vec<String> = self.options.iter().map(|(label, _)| label.clone()).collect();
-        let answers = if self.free_text() { Answers::OptionsOrOwnWords } else { Answers::OptionsOnly };
-        decision::card(&self.message, &labels, self.default, answers)
+        let answers =
+            if self.free_text() || self.own_words { Answers::OptionsOrOwnWords } else { Answers::OptionsOnly };
+        let mut card = decision::card(&self.message, &labels, self.default, answers);
+        card["agentQuestion"] = true.into();
+        if let Some(header) = &self.header {
+            card["header"] = header.clone().into();
+        }
+        if self.details.iter().any(Option::is_some) {
+            card["details"] = self.details.clone().into();
+        }
+        card
     }
 
     /// The agent's reply once the card stops waiting: `accept` with the user's answer (what the card's waiter got,
@@ -76,26 +99,54 @@ impl Form {
         }
     }
 
+    /// An option's value; else, where they answer it, the user's own words.
     fn value_of(&self, choice: &str) -> Option<Value> {
-        if self.free_text() {
-            return Some(choice.into());
-        }
-        self.options.iter().find(|(label, _)| label == choice).map(|(_, value)| value.clone())
+        let option = self.options.iter().find(|(label, _)| label == choice).map(|(_, value)| value.clone());
+        option.or_else(|| (self.free_text() || self.own_words).then(|| choice.into()))
     }
 }
 
-/// A string field's options: its `enum`, or its titled `oneOf` (the title on the card, the `const` sent back). Plain
-/// free text has none.
-fn string_options(field: &Value) -> Result<Vec<(String, Value)>, Declined> {
+/// What a field offers: its options (label, value sent back), whether own words answer it too, and what each option
+/// means.
+#[derive(Default)]
+struct Offered {
+    options: Vec<(String, Value)>,
+    own_words: bool,
+    details: Vec<Option<String>>,
+}
+
+/// A string field's options: its `enum`, its titled `oneOf` (the title on the card, the `const` sent back), or its
+/// `anyOf` of titled options and any string (own words too). Plain free text has none.
+fn string_options(field: &Value) -> Result<Offered, Declined> {
+    let mut own_words = false;
     let offered: Vec<(Option<&str>, &Value)> = if let Some(values) = field["enum"].as_array() {
         values.iter().map(|value| (value.as_str(), value)).collect()
     } else if let Some(titled) = field["oneOf"].as_array() {
-        titled.iter().map(|o| (titled_label(o), &o["const"])).collect()
+        titled.iter().map(|o| (titled_label(o), o)).collect()
+    } else if let Some(any) = field["anyOf"].as_array() {
+        let (words, titled): (Vec<&Value>, Vec<&Value>) = any.iter().partition(|o| is_any_string(o));
+        if words.len() != 1 {
+            return Err(Declined::Options);
+        }
+        own_words = true;
+        titled.into_iter().map(|o| (titled_label(o), o)).collect()
     } else {
-        return plain_text(field).map(|()| Vec::new());
+        return plain_text(field).map(|()| Offered::default());
     };
     let labels = decision::options(offered.iter().map(|(label, _)| *label)).map_err(|_| Declined::Options)?;
-    Ok(labels.into_iter().zip(offered.into_iter().map(|(_, value)| value.clone())).collect())
+    let titled = field["enum"].is_null();
+    let details = offered
+        .iter()
+        .map(|(_, o)| titled.then(|| o["description"].as_str()).flatten().map(str::trim).filter(|d| !d.is_empty()))
+        .map(|d| d.map(str::to_owned))
+        .collect();
+    let values = offered.into_iter().map(|(_, o)| if titled { o["const"].clone() } else { o.clone() });
+    Ok(Offered { options: labels.into_iter().zip(values).collect(), own_words, details })
+}
+
+/// `{"type": "string"}` alone, with no rule: any string answers.
+fn is_any_string(option: &Value) -> bool {
+    option.get("const").is_none() && option["type"] == "string" && plain_text(option).is_ok()
 }
 
 /// A titled option's label: its title, else its value; none when its value isn't a string.
@@ -209,6 +260,31 @@ mod tests {
         let form = Form::parse(&ask(&titled)).unwrap();
         assert_eq!(form.card()["choices"], json!(["Postgres", "SQLite"]));
         assert_eq!(form.reply(Some(&json!({"choice": "SQLite"})))["content"], json!({"answer": "lite"}));
+    }
+
+    #[test]
+    fn options_beside_any_string_take_one_of_them_or_the_users_own_words() {
+        // As the native adapters ask Claude Code's AskUserQuestion and Codex's questions.
+        let field = json!({"type": "string", "title": "Database", "anyOf": [
+            {"const": "SQLite", "title": "SQLite", "description": "One file, no server"},
+            {"const": "pg", "title": "Postgres"},
+            {"type": "string"}]});
+        let form = Form::parse(&ask(&field)).unwrap();
+        let card = form.card();
+        assert_eq!(card["choices"], json!(["SQLite", "Postgres"]));
+        assert!(card.get("ownWords").is_none(), "own words answer it too");
+        assert_eq!(card["agentQuestion"], true);
+        assert_eq!(card["header"], "Database");
+        assert_eq!(card["details"], json!(["One file, no server", null]));
+        assert_eq!(form.reply(Some(&json!({"choice": "Postgres"})))["content"], json!({"answer": "pg"}));
+        assert_eq!(
+            form.reply(Some(&json!({"choice": "MySQL, the one ops runs", "custom": true}))),
+            json!({"action": "accept", "content": {"answer": "MySQL, the one ops runs"}})
+        );
+        let plain = Form::parse(&ask(&json!({"type": "string", "enum": ["a", "b"]}))).unwrap().card();
+        assert!(plain.get("header").is_none() && plain.get("details").is_none(), "{plain}");
+        let odd = json!({"type": "string", "anyOf": [{"const": "a"}, {"const": "b"}, {"type": "integer"}]});
+        assert_eq!(Form::parse(&ask(&odd)).unwrap_err(), Declined::Options);
     }
 
     #[test]

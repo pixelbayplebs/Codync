@@ -8,7 +8,8 @@ import { trNow } from '../../lib/tr-now.ts'
 import { ThreadLine } from './PermissionCard'
 import './permission-card.css'
 
-/** The card a bot's `request_decision` puts in the chat: its question, a numbered row per option (the suggested one
+/** The card a bot's `request_decision` or an agent's own question (`agentQuestion`: Claude Code's AskUserQuestion,
+ *  Codex's questions, an ACP form; its `header` above the question, each option's `details` under it) puts in the chat: its question, a numbered row per option (the suggested one
  *  marked), a last row for the user's own words, and what was picked. The bot's call returned when it asked: a press
  *  (`respondDecision`) reaches the bot as the user's next message; own words go as an ordinary message, which the
  *  computer takes as the answer. The card stays open past the bot's turn until it is answered. A thread's card
@@ -30,10 +31,12 @@ export function DecisionCard({ entry, answering, respond, reply }: {
   const choices = d.choices ?? []
   const chosen = d.selected ?? null
   const suggested = d.recommended ?? null
+  const details = d.details ?? []
   return (
     // The task's row on the bot's Details finds its card by this.
     <div className="agent-inset">
       <VStack gap={12} className="permission-card decision-card">
+        {d.header ? <Text size="caption" weight="semibold" tone="secondary">{d.header}</Text> : null}
         <HStack gap={8} align="flex-start">
           <div className="decision-card-question-box" style={{ maxHeight: height ?? undefined }} onTransitionEnd={settle}>
             <Text ref={question} as="div" size="headline" weight="semibold" tone="text" lines={expanded ? undefined : 4} className="selectable permission-card-title decision-card-question">
@@ -55,12 +58,16 @@ export function DecisionCard({ entry, answering, respond, reply }: {
                 onClick={() => respond(choice)}
               >
                 <OptionBadge>{answering === choice ? <Spinner size={12} /> : i + 1}</OptionBadge>
-                <Text size="body" weight={suggested === i ? 'semibold' : 'regular'} tone="text" className="decision-option-label">{choice}</Text>
+                <VStack gap={2} className="decision-option-label">
+                  <Text size="body" weight={suggested === i ? 'semibold' : 'regular'} tone="text">{choice}</Text>
+                  {details[i] ? <Text size="caption" tone="secondary">{details[i]}</Text> : null}
+                </VStack>
                 {suggested === i ? <Text size="caption" tone="tertiary">{trNow('Suggested')}</Text> : null}
               </button>
             ))}
-            {/* A plan's start card is answered in words by the plan thread's own message box. */}
-            {d.thread || d.planStart || d.ownWords === false ? null : <OwnAnswer disabled={answering !== null} reply={reply} />}
+            {/* A plan's start card is answered in words by the plan thread's own message box. An agent's question takes
+                own words on the card itself (`respondQuestion`), a thread's too. */}
+            {(d.thread && !d.agentQuestion) || d.planStart || d.ownWords === false ? null : <OwnAnswer disabled={answering !== null} reply={reply} />}
           </VStack>
         ) : (
           <HStack gap={6}>

@@ -49,6 +49,16 @@ A thread an app started names the app under its title, for example **Started by 
 - **A cloud assistant waits at most 8 seconds** for a thread at a time, and asks again.
 - **A computer needs Codync 2.55.0 or later.** On an older one the section isn't there, and a cloud assistant is told to update Codync.
 
+## API tokens
+
+A script or program on your computer that isn't an MCP client can use Codync's local API with an API token. Make one in the desktop app under **Settings → Computers → API tokens** (or `codync-host api-token create <name> --scope read` in a terminal), pick what it may do, and copy it: it's shown only once.
+
+- **Read only** reads bots, chats, threads, routines and memory.
+- **Edit bots** also creates and edits bots and routines, sends messages and starts threads.
+- **Admin** also deletes bots, imports and exports them, and changes this computer's settings.
+
+No token, not even Admin, changes a bot's permissions, model, tools or whom it reports to, or makes another token: those stay yours. A token works only from this computer. Revoke it in the same list, and it stops working right away. The list also shows what tokens changed lately.
+
 ## Privacy
 
 On your computer, these calls stay on your computer. A cloud assistant's calls pass through Codync's cloud in readable form, as described in [Cloud assistants](/docs/cloud-assistants#privacy). Codync keeps a short log of the last calls (which app, which tool, whether it worked and when, never what it said) on your computer.

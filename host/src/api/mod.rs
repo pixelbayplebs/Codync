@@ -60,8 +60,18 @@ fn str_arg<'a>(b: &'a Value, k: &str) -> Result<&'a str> {
 /// Runs one API method for `caller` (permissions per spec §6.6).
 pub async fn dispatch(hub: &Arc<Hub>, caller: &Caller, method: &str, b: Value) -> Result<Value> {
     devices::permit(caller, method)?;
+    let token = match caller {
+        Caller::Token { id, scope } => {
+            crate::public_api::check(*scope, method, &b)?;
+            Some((id, b.clone()))
+        }
+        _ => None,
+    };
     let observed = crate::analytics::observe_call(hub, caller, method, &b);
     let result = route(hub, caller, method, b).await;
+    if let Some((id, b)) = token {
+        crate::public_api::audit(&hub.store, id, method, &b, result.is_ok());
+    }
     let report = observed.and_then(|(event, properties)| match &result {
         Ok(answer) => crate::analytics::answered(event, properties, answer).map(|p| (event, p)),
         Err(error) => crate::analytics::failed(event, properties, error),

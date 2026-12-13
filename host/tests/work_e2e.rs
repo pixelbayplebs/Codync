@@ -172,6 +172,8 @@ async fn a_thread_that_makes_one_call_again_and_again_gets_its_bot_one_watchdog_
 async fn a_watchdog_turn_that_passes_leaves_nothing_in_the_chat() {
     let host = Host::start_with(&[("CODYNC_WORK_WATCH_SECS", OsStr::new("1"))]).await;
     let bot = host.fixture_bot("Mika", "work_agent.py", "").await;
+    // One wake: without the limit every one-second look wakes the bot again, and under load the chat never idles.
+    host.call("updateBot", json!({"id": bot, "limits": {"watchdogWakes": {"on": true, "at": 60}}})).await;
     host.reply(&bot, "ADD Tail PASS|LOOP HOLD:tail").await;
     let replies = || async {
         let entries = history(&host, &bot).await;

@@ -18,6 +18,7 @@ import { ComputerBadge } from '../ComputerBadge'
 import { PairingCode } from '../PairingCode'
 import { AuthorizedDevicesSection } from './AuthorizedDevicesSection'
 import { McpAccessSection } from './McpAccessSection'
+import { ApiTokensSection } from './ApiTokensSection'
 import { ResetSection } from './ResetSection'
 import { ComputersUsedSection } from './ComputersUsedSection'
 import { leavingRemovesText, withJoinRemoves } from '../../lib/account-copy'
@@ -25,6 +26,7 @@ import { useJoinRemoves, useLeaveRemoves } from '../use-join-removes'
 import { cloudStatusLine } from '../../lib/relay-copy'
 import { CodyncCloudSection } from './CodyncCloudSection'
 import { CodyncVersionRow } from './CodyncVersionRow'
+import { HostWatchdogRows } from './HostWatchdogRows'
 import { NameDialog, type Naming } from '../NameDialog'
 import { useTr } from '../../lib/use-language'
 import { errorText, liveClient, relativeDay, SectionHeader, statusText, thisMac } from './parts'
@@ -293,6 +295,8 @@ function ManagedComputerCard({ store, ssh: overSSH, nested = false }: { store: B
               </span>
             </Switch>
           ) : null,
+          // Only this computer's app can start its host again.
+          online && store === app.local ? <HostWatchdogRows key="watchdog" store={store} /> : null,
           // On macOS and Windows this computer's Codync is this app: its version and update are on the Updates page.
           // Kept while an update asked from here restarts the computer: its spinner says it's updating.
           (online || store.isUpdating) && store.hello && !(store === app.local && window.codync.platform !== 'linux')
@@ -308,6 +312,9 @@ function ManagedComputerCard({ store, ssh: overSSH, nested = false }: { store: B
       {nested ? null : <AuthorizedDevicesSection store={store} />}
 
       {nested ? null : <McpAccessSection store={store} />}
+
+      {/* Made only on this computer: the host refuses them to anyone else. */}
+      {store === app.local ? <ApiTokensSection store={store} /> : null}
 
       {store === app.local ? <ResetSection store={store} /> : null}
 

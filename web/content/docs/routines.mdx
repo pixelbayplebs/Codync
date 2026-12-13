@@ -106,6 +106,10 @@ If the host stops in the middle of a run (an update, a crash, a restart), the ru
 
 Each run has a time limit: one hour unless you change it under **Run settings → Timeout**: from 1 second to 24 hours on the desktop, a choice from 1 minute to 24 hours on the phones. A run that goes over is stopped so the bot can get on with other work. A run that hits its limit isn't retried automatically.
 
+## Random delay
+
+A scheduled routine can start a little after its time instead of on the minute: set **Run settings → Random delay** (in the desktop app up to 3600 seconds; in the terminal UI the **Delay** field, in seconds). Each run then starts at a random moment between its time and that much later, so several routines set for the same time don't all start at once. The next run shown for the routine already includes the delay. It applies to schedules only, not to webhooks or what a bot set up as an interval.
+
 ## Webhooks
 
 Choose **Webhook** under **When to run** and save. The editor then shows the routine's URL and key, with buttons to copy them, show the key, and **Replace key**. In the terminal UI, `w` copies a ready-made curl command and `W` replaces the key.

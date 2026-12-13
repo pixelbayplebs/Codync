@@ -377,6 +377,26 @@ pub(super) async fn call(hub: &Arc<Hub>, caller: &Caller, method: &str, b: Value
             hub.set_bot_thread_status(b["enabled"].as_bool().context("enabled must be a boolean")?)?;
             json!({"enabled": hub.bot_thread_status()})
         }
+        "apiTokens" => crate::public_api::tokens::list(&hub.store),
+        "createApiToken" => {
+            let scope = serde_json::from_value(b["scope"].clone()).context("scope is read, bots:write or admin")?;
+            let (mut made, token) =
+                crate::public_api::tokens::create(&hub.store, b["name"].as_str().unwrap_or_default(), scope)?;
+            crate::analytics::capture(
+                hub,
+                crate::analytics::Event::ApiTokenCreated,
+                serde_json::Map::from_iter([("scope".to_owned(), made["scope"].clone())]),
+            );
+            made["token"] = token.into();
+            made
+        }
+        "revokeApiToken" => {
+            crate::public_api::tokens::revoke(&hub.store, str_arg(&b, "id")?)?;
+            crate::analytics::capture(hub, crate::analytics::Event::ApiTokenRevoked, serde_json::Map::new());
+            json!({})
+        }
+        "resumeNotice" => crate::resume_notice::settings(&hub.store),
+        "setResumeNotice" => crate::resume_notice::set(&hub.store, &b)?,
         "setAutoResend" => {
             hub.set_auto_resend(b["enabled"].as_bool().context("enabled must be a boolean")?)?;
             json!({"enabled": hub.auto_resend()})

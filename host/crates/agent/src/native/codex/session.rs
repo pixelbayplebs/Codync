@@ -8,7 +8,7 @@ use super::input;
 use crate::acp::{AUTH_REQUIRED, Acp, Incoming, Request};
 use crate::events::{Event, ToolCall, ToolContent, TurnEnd, TurnOutcome};
 use crate::native::serve::{Client, INTERNAL_ERROR, INVALID_PARAMS, RpcError};
-use crate::native::to_acp;
+use crate::native::{question, to_acp};
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::path::Path;
@@ -468,7 +468,7 @@ impl Session {
                 }
             }
             "mcpServer/elicitation/request" => self.elicitation(&params).await,
-            "item/tool/requestUserInput" => json!({"answers": {}}),
+            "item/tool/requestUserInput" => self.questions(&params).await,
             _ => return,
         };
         if let Err(e) = request.respond(answer).await {
@@ -498,6 +498,16 @@ impl Session {
                 answer["outcome"]["optionId"].as_str().map(str::to_owned)
             }
             _ => None,
+        }
+    }
+
+    /// `requestUserInput`: each question as a form of its own (`question`), and the answers under their ids; none when
+    /// one goes unanswered or asks for a secret.
+    async fn questions(&self, params: &Value) -> Value {
+        let Some(questions) = question::codex_questions(params) else { return json!({"answers": {}}) };
+        match question::ask_all(&self.client, &self.id, &questions).await {
+            Some(answers) => question::codex_answer(&questions, &answers),
+            None => json!({"answers": {}}),
         }
     }
 

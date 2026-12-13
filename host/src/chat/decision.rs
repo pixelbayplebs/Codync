@@ -212,6 +212,8 @@ pub enum Via {
     Custom,
     /// The bot's chat, on the user's word in their message (`answer_thread`'s `forUser`).
     ForUser,
+    /// The user's own words typed on an agent's question card (`respondQuestion`).
+    Field,
 }
 
 impl Via {
@@ -282,6 +284,22 @@ pub async fn respond(
         .await
         .map_err(|_| anyhow!("the bot did not acknowledge the choice"))?
         .map_err(|_| anyhow!("the bot stopped before acknowledging the choice"))?
+}
+
+/// `respondQuestion`: the user's answer (an option, its number or their own words) on the agent's own question card,
+/// taken once its actor acknowledges it.
+pub async fn respond_question(hub: &Arc<Hub>, entry_id: &str, answer: &str) -> Result<Value> {
+    let answer = answer.trim();
+    ensure!(!answer.is_empty(), "the answer is empty");
+    let card = pending_card(&hub.store, entry_id)?;
+    ensure!(card.data["agentQuestion"] == true, "that card is not an agent's question");
+    let owner = crate::chat::work::card_actor(&card);
+    let (reply, received) = tokio::sync::oneshot::channel();
+    hub.send_cmd(&owner, Cmd::Question { entry_id: entry_id.to_owned(), answer: answer.to_owned(), reply })?;
+    tokio::time::timeout(Duration::from_secs(10), received)
+        .await
+        .map_err(|_| anyhow!("the bot did not acknowledge the answer"))?
+        .map_err(|_| anyhow!("the bot stopped before acknowledging the answer"))?
 }
 
 /// Why a choice card stopped waiting; the `reason` of `decision_expired` (never the question or its options).
