@@ -1,5 +1,5 @@
 """ACP agent with its own `/` commands, like Claude Code's adapter: right after `session/new` it sends an
-`available_commands_update` (review, with an input hint, and compact, or the list in commands.json in its folder);
+`available_commands_update` (fixture-review, with an input hint, and compact, or the list in commands.json in its folder);
 reopening a session (`session/load`), it sends the list among the replay, before it answers. It answers each prompt
 with `ok` and logs every request to requests.jsonl in its folder. Started with `skills`, it keeps a skill of its own
 first, `tidy`, in .agents/skills/tidy/SKILL.md in its folder, and lists it with the others."""
@@ -9,7 +9,7 @@ import os
 import sys
 
 COMMANDS = [
-    {"name": "review", "description": "Review the changes", "input": {"hint": "what to look at"}},
+    {"name": "fixture-review", "description": "Review the changes", "input": {"hint": "what to look at"}},
     {"name": "compact", "description": "Summarize the conversation"},
 ]
 
