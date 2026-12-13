@@ -26,11 +26,12 @@ export const OpenBot = createContext<((ref: BotRef) => void) | null>(null)
  * the chat's panel can't show). */
 export const OpenThread = createContext<((ref: BotRef, taskId: string) => void) | null>(null)
 
-export type AppPage = 'bots' | 'threads' | 'workflows' | 'computers' | 'network' | 'extensions' | 'usage' | 'settings'
+export type AppPage = 'bots' | 'threads' | 'board' | 'workflows' | 'computers' | 'network' | 'extensions' | 'usage' | 'settings'
 
 const ENTRIES: { id: AppPage; title: string; icon: string }[] = [
   { id: 'bots', title: 'Bots', icon: 'bot' },
   { id: 'threads', title: 'Threads', icon: 'checklist' },
+  { id: 'board', title: 'Board', icon: 'list.bullet.rectangle' },
   { id: 'workflows', title: 'Workflows', icon: 'flowchart' },
   { id: 'computers', title: 'Computers', icon: 'desktopcomputer' },
   { id: 'network', title: 'Network', icon: 'codync.network' },
@@ -42,17 +43,18 @@ const ENTRIES: { id: AppPage; title: string; icon: string }[] = [
 export const pageIcon = (page: AppPage) => ENTRIES.find((entry) => entry.id === page)?.icon ?? 'gearshape'
 
 /**
- * The window's pages down its leading edge, icons only: Bots, Threads, Workflows (`workflows`: while a computer
+ * The window's pages down its leading edge, icons only: Bots, Threads, Board (`board`: while a computer has its task
+ * board on), Workflows (`workflows`: while a computer
  * offers them), Computers, Network, Extensions and Usage,
  * then an available update, the account notice, Settings and the account's avatar, which opens the account's menu. `dots`
  * marks an entry with the highest notification dot of what is in it (Bots, Threads, Extensions), no count;
  * `approvals` counts the devices waiting to be let in (on Computers).
  */
-export function NavRail({ page, go, dots, approvals, workflows }: { page: AppPage; go: (page: AppPage) => void; dots: Partial<Record<AppPage, Dot | null>>; approvals: number; workflows: boolean }) {
+export function NavRail({ page, go, dots, approvals, workflows, board }: { page: AppPage; go: (page: AppPage) => void; dots: Partial<Record<AppPage, Dot | null>>; approvals: number; workflows: boolean; board: boolean }) {
   const tr = useTr()
   return (
     <nav className="nav-rail drag">
-      {ENTRIES.filter((entry) => workflows || entry.id !== 'workflows').map(({ id, title, icon }) => (
+      {ENTRIES.filter((entry) => (workflows || entry.id !== 'workflows') && (board || entry.id !== 'board')).map(({ id, title, icon }) => (
         <button key={id} data-page={id} className={`nav-rail-entry no-drag ${id === page ? 'selected' : ''}`} title={tr(title)} aria-label={tr(title)} aria-current={id === page ? 'page' : undefined} onClick={() => go(id)}>
           <Icon name={icon} size={16} weight="medium" />
           {dots[id] ? <span className="nav-rail-dot"><NotificationDot dot={dots[id]} /></span> : null}

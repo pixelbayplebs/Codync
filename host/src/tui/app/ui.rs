@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 
 use super::super::manage::{
-    AgentSetup, AllWork, AnalyticsSheet, BotChatSheet, CutIn, DetailsPage, DevServersSheet, Fields, Gear, KeyImport,
-    Library, Market, MemorySheet, NetworkSheet, RoutineForm, SkillSheet, ThreadSheet, WorkflowSheet,
+    AgentSetup, AllWork, AnalyticsSheet, Board, BotChatSheet, CutIn, DetailsPage, DevServersSheet, Fields, Gear,
+    KeyImport, Library, Market, MemorySheet, NetworkSheet, RoutineForm, SkillSheet, ThreadSheet, WorkflowSheet,
 };
 use super::{Editor, KofiSheet, Mark, ProjectFilesSheet, WhatsNew};
 
@@ -65,6 +65,12 @@ pub enum Action {
     AutoOrder,
     /// "Resend when the limit resets" (`setAutoResend`).
     AutoResend,
+    /// "Task board" (`setTaskBoard`).
+    TaskBoard,
+    /// "Check ideas in free time" (`setTaskBoardIdeas`), while the board is on.
+    TaskBoardIdeas,
+    /// "Board": the task board's page, while it is on.
+    Board,
     /// "Delete old threads" set to these days (0: keep forever).
     ThreadKeep(u32),
     ComputerName,
@@ -76,7 +82,7 @@ pub enum Action {
     Appearance(super::super::appearance::Appearance),
 }
 
-pub const ACTIONS: [(&str, &str, Action); 29] = [
+pub const ACTIONS: [(&str, &str, Action); 32] = [
     ("New bot…", "n", Action::NewBot),
     ("New group chat…", "m", Action::NewGroup),
     ("Extensions: agents, connectors, skills…", "A", Action::Market),
@@ -87,6 +93,9 @@ pub const ACTIONS: [(&str, &str, Action); 29] = [
     ("Refresh agents", "", Action::RefreshAgents),
     ("Move active bots to the top", "", Action::AutoOrder),
     ("Resend when the limit resets", "", Action::AutoResend),
+    ("Board", "", Action::Board),
+    ("Task board", "", Action::TaskBoard),
+    ("Check ideas in free time", "", Action::TaskBoardIdeas),
     // Each choice its own row, as the apps' menus offer them: nothing changes on the way to another.
     ("Delete old threads: Keep forever", "", Action::ThreadKeep(0)),
     ("Delete old threads: After 7 days", "", Action::ThreadKeep(7)),
@@ -536,6 +545,8 @@ pub enum Overlay {
     Plan(super::super::manage::PlanSheet),
     /// Which working task gives way to the one that cuts in.
     CutIn(CutIn),
+    /// The task board's columns.
+    Board(Board),
     /// Every bot's work on one page.
     AllWork(AllWork),
     /// A bot's dev servers.

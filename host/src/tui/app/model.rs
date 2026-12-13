@@ -53,6 +53,9 @@ pub enum After {
     Recalled(Value),
     AutoOrder,
     AutoResend,
+    /// A task board switch (`true`: its Ideas pass).
+    TaskBoard(bool),
+    BoardCards,
     ThreadKeep,
     CredentialsReset,
     History(String),

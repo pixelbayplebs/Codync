@@ -13,7 +13,7 @@ use super::style::theme;
 /// The key of the page of every bot's work: listed only while some bot has a live or waiting task or an open plan.
 const WORK_KEY: &str = "E";
 
-const HELP: [(&str, &str, &str); 94] = [
+const HELP: [(&str, &str, &str); 96] = [
     ("MOVE", "j k  ↑ ↓", "next / previous bot"),
     ("MOVE", "[ ]", "previous / next bot"),
     ("MOVE", "1…9", "jump to bot 1–9"),
@@ -103,6 +103,8 @@ const HELP: [(&str, &str, &str); 94] = [
     ("VIEW", "N", "network: your other computers"),
     ("VIEW", "^k share", "share usage analytics on / off"),
     ("VIEW", "^k about", "what usage analytics include"),
+    ("VIEW", "^k board", "task board (on in ^k task board): ← → ↑ ↓ pick, < > move a card"),
+    ("VIEW", "a c s D", "on the board: add an idea / comment / start its thread / delete"),
     ("VIEW", "language", "app language: follow system or choose a language"),
     ("VIEW", "esc", "close / go back"),
     ("VIEW", "q", "quit; bots keep going"),

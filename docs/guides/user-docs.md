@@ -31,6 +31,7 @@ clients) also updates `llms-intro.md`. Each page's canonical URL and `og:url` co
 | `conversations` | Messages, files, approval cards, threads, stop, replies, reactions, commands, fresh conversations, notifications, sending from a script (`codync-host send`), the desktop notch island | `README.md` (`codync-host send`), [chat messages](../features/chat-messages.md), [work](../features/work.md), [file attachments](../features/file-attachments.md), [context and memory](../features/context-and-memory.md), [notifications](../design/push-and-live-activity.md), [notch island](../features/notch-island.md) |
 | `groups` | Group chats | [groups and replies](../features/groups-and-replies.md) |
 | `teamwork` | Bots messaging bots, bots on your other computers, Manage the team | [bot collaboration](../features/bot-collaboration.md), [codync-network](../features/codync-network.md) |
+| `task-board` | Turning the board on, cards, moves, comments, ideas in free time | [task board](../features/task-board.md) |
 | `cloud-assistants` | The MCP connector for ChatGPT, Claude and other assistants: turning it on, adding it, what it can do, privacy | [cloud assistants](../features/cloud-assistants.md) |
 | `mcp-access` | Letting coding agents and other apps start threads and run routines over MCP: levels, keys, limits | [MCP access](../features/mcp-access.md), [cloud assistants](../features/cloud-assistants.md) |
 | `routines` | Schedules, webhooks, runs | [routines](../features/routines.md) |

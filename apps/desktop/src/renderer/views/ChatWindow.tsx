@@ -48,6 +48,7 @@ import { FindBar } from './FindBar'
 import { useFindBar } from './use-conversation-find'
 import { SearchPalette } from './SearchPalette'
 import { WorkflowsView, type WorkflowFocus } from './workflows/WorkflowsView'
+import { BoardView } from './board/BoardView'
 import { WorkflowList, type WorkflowPlace } from './workflows/WorkflowList'
 import { computerSymbol } from './ComputerBadge'
 import { canOpenWorkflows } from './workflows/pins'
@@ -441,6 +442,8 @@ function ChatSplitView() {
   ]
 
   // Of the computers offering workflows: the one asked for, else the selected bot's, this one, any.
+  // The computer whose task board shows: the selected bot's, else this one, else any with its board on.
+  const boardStore = firstAmong(onlineStores.filter((s) => s.taskBoard === true), [selectedStore, app.local])
   const workflowStores = onlineStores.filter(canOpenWorkflows)
   const workflowStore = firstAmong(workflowStores, [workflowsOf ? app.store(workflowsOf) : null, selectedStore, app.local])
   // The header's + on Workflows: the computers listed that take a new workflow, picked from a menu when there are several.
@@ -625,7 +628,7 @@ function ChatSplitView() {
         setTitle={setBarTitle}
         setEnd={setBarEnd}
       />
-      <NavRail page={page} go={go} dots={railDots} approvals={app.approvals.length} workflows={!!workflowStore} />
+      <NavRail page={page} go={go} dots={railDots} approvals={app.approvals.length} workflows={!!workflowStore} board={!!boardStore} />
       <div className="page-frame">
       {list ? (
         <>
@@ -721,7 +724,17 @@ function ChatSplitView() {
       ) : listed ? null : (
         <main className="app-page">
           <div className="app-page-drag drag" />
-          {page !== 'extensions' ? (
+          {page === 'board' ? (
+            boardStore ? (
+              <StoreContext.Provider value={boardStore}>
+                <BoardView key={boardStore.computer.id} />
+              </StoreContext.Provider>
+            ) : (
+              <div className="empty-detail">
+                <Text as="div" tone="secondary">{tr(`The task board is off`)}</Text>
+              </div>
+            )
+          ) : page !== 'extensions' ? (
             <SettingsView page={settingsPages[page] ?? settingsPage} setPage={setSettingsPage} />
           ) : extensionsStore ? (
             <StoreContext.Provider value={extensionsStore}>

@@ -33,6 +33,7 @@ mod reports_to;
 mod sections;
 mod switch;
 mod sync;
+mod task_board;
 mod validate;
 pub use dot::Dot;
 pub(crate) use patch::patched;
@@ -304,6 +305,7 @@ impl Hub {
         crate::chat::team::restart::restore(self);
         crate::chat::calls::rewatch(self);
         crate::routines::start(self);
+        crate::chat::board::ideas::start(self);
         crate::workflows::start(self);
         crate::analytics::start(self);
         crate::agent::term::setups::start(self);

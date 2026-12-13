@@ -135,6 +135,8 @@ pub(super) async fn call(hub: &Arc<Hub>, caller: &Caller, method: &str, b: Value
             work::refuse_chat_only(hub, bot, name)?;
             if work::TOOLS.contains(&name) {
                 work::call(hub, bot, name, &b["arguments"]).await?
+            } else if crate::chat::board::tools::TOOLS.contains(&name) {
+                crate::chat::board::tools::call(hub, bot, name, &b["arguments"]).await?
             } else if work::plan::tools::is_plan_tool(name) {
                 work::plan::tools::call(hub, bot, name, &b["arguments"])?
             } else if name == work::ask_chat::TOOL {

@@ -189,6 +189,12 @@ async fn wire_shape_matches_the_snapshot() {
     let on = host.call("setProjectSettings", json!({"botId": configured, "on": true})).await;
     assert_eq!(on["bot"]["projectSettings"]["files"][0]["status"], "linked", "{on}");
 
+    // The task board on, with a commented card its bot was started on: its switches and `card` events.
+    host.call("setTaskBoard", json!({"enabled": true})).await;
+    host.call("setTaskBoardIdeas", json!({"enabled": false})).await;
+    let card = host.call("addCard", json!({"title": "Ship it", "botId": bot, "column": "todo"})).await;
+    host.call("commentCard", json!({"id": card["card"]["id"], "text": "with tests"})).await;
+
     let hello = host.call("hello", json!({})).await;
     let min_app = hello["minApp"].as_str().unwrap().to_owned();
     let mut current = std::collections::BTreeMap::new();

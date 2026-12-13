@@ -159,6 +159,9 @@ pub(super) async fn call(hub: &Arc<Hub>, caller: &Caller, method: &str, b: Value
             hello["autoResend"] = hub.auto_resend().into();
             hello["chatModel"] = true.into();
             hello["threadFollow"] = true.into();
+            // The task board (`setTaskBoard`, `card` events) and its Ideas pass (`setTaskBoardIdeas`); older apps skip them.
+            hello["taskBoard"] = hub.task_board().into();
+            hello["taskBoardIdeas"] = hub.board_ideas().into();
             hello
         }
         "refreshBackends" => {

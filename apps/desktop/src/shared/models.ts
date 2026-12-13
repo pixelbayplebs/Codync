@@ -987,6 +987,11 @@ export interface Hello {
   /** A bot whose every agent rests sends its turn again once the first resets (`setAutoResend`; on by default).
    *  Absent from older hosts. */
   autoResend?: boolean
+  /** The task board is on (`setTaskBoard`; off by default): the Board page shows and `card` events come. Absent from
+   *  older hosts. */
+  taskBoard?: boolean
+  /** The board's Ideas pass is on (`setTaskBoardIdeas`): an idle bot starts its top Ideas card. */
+  taskBoardIdeas?: boolean
   /** A bot chat's message box picks the bot's own agent, login and model with `setChatModel`. */
   chatModel?: boolean
   /** A thread picked onto its own agent goes back to its bot's (`setThreadModel` with `follow`). */

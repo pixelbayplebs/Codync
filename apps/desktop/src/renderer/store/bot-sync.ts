@@ -1,5 +1,6 @@
 import { isChat, unseen, type AccessRequest, type CloudStatus, type Entry, type Hello, type PairingRequest } from '@shared/models'
 import { isOutsideLoadedWindow, snapshotFloors } from '@shared/mirror-window'
+import { withCard } from '@shared/board'
 import { clearsOnOpen } from '@shared/dot'
 import { HostClient, HostError, type HostEvent } from '../client/host-client'
 import { fetchWorkflow, fetchWorkflowRun, fetchWorkflowStep, listWorkflows, workflowRuns } from '../views/workflows/api'
@@ -367,6 +368,13 @@ export class BotSync extends BotMirror {
         break
       case 'artifact':
         this.artifacts.upsert(event.artifact)
+        break
+      case 'card':
+        this.cards = withCard(this.cards, event.card)
+        break
+      case 'taskBoard':
+      case 'taskBoardIdeas':
+        this.showBoardSwitch(event.type, event.enabled)
         break
       case 'delegation':
         this.delegations = { ...this.delegations, [event.delegation.id]: event.delegation }

@@ -236,6 +236,11 @@ pub struct App {
     /// Requests between the computer's bots by id, as `delegation` events left them: a lead's thread lists the parts
     /// it handed down.
     pub delegations: HashMap<String, Value>,
+    /// Whether the task board is on (`None`: before `hello`, or an older host), and its Ideas pass.
+    pub task_board: Option<bool>,
+    pub task_board_ideas: Option<bool>,
+    /// The task board's cards by id, as `card` events left them; empty while it is off.
+    pub cards: BTreeMap<String, Value>,
     /// `hello.workflows`: this host serves the workflow list.
     pub workflows: bool,
     /// Whether `resetCredentials` can be used here (`hello`): not on a Codync Cloud computer or an older host.
@@ -341,6 +346,9 @@ impl App {
             auto_resend: None,
             thread_keep_days: None,
             delegations: HashMap::new(),
+            task_board: None,
+            task_board_ideas: None,
+            cards: BTreeMap::new(),
             workflows: false,
             credentials_reset: false,
             routine_folder: false,

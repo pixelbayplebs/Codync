@@ -1,4 +1,5 @@
 import type { Delegation } from '@shared/delegations'
+import type { Card } from '@shared/board'
 import type { HostAlert } from '@shared/alerts'
 import { checkVersions, isBelow, type VersionMismatch } from '@shared/compat'
 import { mixesAgents } from '@shared/fallbacks'
@@ -113,6 +114,8 @@ export class BotMirror extends Observable {
   cloud: CloudStatus | null = null
   /** Requests between this computer's bots, by id (`delegation` events): a lead's thread lists the parts it handed down. */
   delegations: Record<string, Delegation> = {}
+  /** The task board's cards, by id (`card` events); empty while the board is off. */
+  cards: Record<string, Card> = {}
   /** This computer's network; null until known, and on hosts without `networkView`. */
   network: NetworkView | null = null
   /** The computer's installs, running on their own or just ended (`agentSetups`). */
@@ -267,6 +270,23 @@ export class BotMirror extends Observable {
   showAutoResend(on: boolean) {
     if (!this.hello || this.hello.autoResend === on) return
     this.hello = { ...this.hello, autoResend: on }
+    this.changed()
+  }
+
+  /** The task board as this computer has it; undefined before hello or on older hosts. */
+  get taskBoard() {
+    return this.hello?.taskBoard
+  }
+
+  /** The board's Ideas pass as this computer has it. */
+  get taskBoardIdeas() {
+    return this.hello?.taskBoardIdeas
+  }
+
+  /** A board switch as the computer has it: switched here, or its event (another device). */
+  showBoardSwitch(key: 'taskBoard' | 'taskBoardIdeas', on: boolean) {
+    if (!this.hello || this.hello[key] === on) return
+    this.hello = { ...this.hello, [key]: on }
     this.changed()
   }
 

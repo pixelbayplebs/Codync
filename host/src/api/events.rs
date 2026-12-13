@@ -68,6 +68,7 @@ pub fn events_stream(
     }
     catch_up.extend(crate::chat::artifacts::since(&hub.store, since));
     catch_up.extend(crate::chat::team::track::since(&hub.store, since));
+    catch_up.extend(crate::chat::board::since(hub, since));
     let icons = crate::icons::snapshot(&hub.store)?;
     catch_up.push(json!({"type": "icons", "icons": icons.icons, "iconsRevision": icons.icons_revision}));
     catch_up.sort_by_key(|v| v["rev"].as_i64().unwrap_or(0));

@@ -1,6 +1,7 @@
 import type { CallError, RelayAbsence, RelayPresence, VersionRefusal } from '@shared/ipc'
 import { parseAgentSetups, type AgentSetup } from '@shared/agent-setups'
 import { parseDelegation, type Delegation } from '@shared/delegations'
+import { parseCard, type Card } from '@shared/board'
 import {
   normalizeBot,
   normalizeScreen,
@@ -142,6 +143,10 @@ export type HostEvent =
   | { type: 'artifact'; artifact: Artifact }
   /** A request between this computer's bots moved (the catch-up replays it too). */
   | { type: 'delegation'; delegation: Delegation }
+  /** A card of the task board changed (`deleted`: it left the board). */
+  | { type: 'card'; card: Card }
+  /** The task board, or its Ideas pass, was switched (from any device): its `hello` says it from now on. */
+  | { type: 'taskBoard' | 'taskBoardIdeas'; enabled: boolean }
   | { type: 'screen'; screen: ScreenState }
   | { type: 'accessRequests'; requests: AccessRequest[] }
   | { type: 'pairingRequests'; requests: PairingRequest[] }
@@ -220,6 +225,10 @@ export function parseEvent(line: string): HostEvent | null {
       const artifact = raw.artifact as Artifact | undefined
       return artifact && typeof artifact.id === 'string' && typeof artifact.botId === 'string' ? { type, artifact } : null
     }
+    case 'card': {
+      const card = parseCard(raw.card)
+      return card ? { type, card } : null
+    }
     case 'delegation': {
       const delegation = parseDelegation(raw.delegation)
       return delegation ? { type, delegation } : null
@@ -239,6 +248,8 @@ export function parseEvent(line: string): HostEvent | null {
     case 'autoOrder':
     case 'botThreadStatus':
     case 'autoResend':
+    case 'taskBoard':
+    case 'taskBoardIdeas':
       return typeof raw.enabled === 'boolean' ? { type, enabled: raw.enabled } : null
     case 'threadKeepDays':
       return typeof raw.days === 'number' ? { type, days: raw.days } : null

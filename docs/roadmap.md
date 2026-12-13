@@ -39,6 +39,8 @@ Landed since 2026-11-13 (on `dev`; the plan holds the acceptance evidence):
   chat back to one of the user's messages.
 - Continuity across agents: [fallbacks](features/agent-fallback.md) carry a turn on when an agent runs out of usage,
   switching agent or [login profile](features/login-profiles.md) carries the conversation over.
+- An optional [task board](features/task-board.md) (desktop and TUI, off by default): Ideas → To do → In progress →
+  Review → Done, cards that follow their thread or request, bots' card tools and an Ideas pass in free time.
 
 In progress: the plan's audit and design (step A) is largely answered by threads and projects; the open decisions of
 [bots, projects and threads](plans/bots-projects-threads.md#open) remain.

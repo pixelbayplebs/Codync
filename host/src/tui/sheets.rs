@@ -10,6 +10,7 @@ use crate::tui::l10n::{fill, tr};
 use serde_json::Value;
 
 mod all_work_view;
+mod board_view;
 mod computer_view;
 mod details_view;
 mod gear_view;
@@ -19,6 +20,7 @@ mod market_view;
 mod memory_import_view;
 mod memory_view;
 pub use all_work_view::draw as all_work;
+pub use board_view::draw as board;
 pub use computer_view::draw as computer;
 pub use details_view::draw as details;
 pub use gear_view::draw as gear;

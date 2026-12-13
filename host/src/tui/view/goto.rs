@@ -86,6 +86,8 @@ pub(super) fn goto(buf: &mut Buffer, area: Rect, app: &mut App, g: &super::super
                         Action::Analytics => on_off(app.analytics),
                         Action::AutoOrder => on_off(app.auto_order),
                         Action::AutoResend => on_off(app.auto_resend),
+                        Action::TaskBoard => on_off(app.task_board),
+                        Action::TaskBoardIdeas => on_off(app.task_board_ideas),
                         // The computer's choice now.
                         Action::ThreadKeep(days) if app.thread_keep_days == Some(*days) => "✓",
                         Action::ComputerName => app.host.as_str(),

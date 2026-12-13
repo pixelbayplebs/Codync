@@ -33,6 +33,9 @@ export class FakeHost {
   private threadKeepDays = 30
   private botThreadStatus = false
   private autoResend = true
+  /** The demo shows the task board's switches; its cards stay on real computers. */
+  private taskBoard = false
+  private taskBoardIdeas = false
   private readonly network: DemoNetwork
   private readonly mcpClients = new DemoMcpClients()
 
@@ -222,7 +225,7 @@ export class FakeHost {
       case 'hello':
         return {
           hostId: this.hostId, computerId: this.computer.id, signKey: '', boxKey: '', cloud: null, name: this.computer.name,
-          version: this.version, minApp: this.version, os: 'macos', device: this.computer.device, home: '/Users/demo', projects: true, threadPlace: true, worktreeFill: true, threadFolders: true, unlimitedThreads: true, botExport: true, planThreads: true, rev: this.rev, analytics: this.analytics, threadKeepDays: this.threadKeepDays, botThreadStatus: this.botThreadStatus, autoResend: this.autoResend,
+          version: this.version, minApp: this.version, os: 'macos', device: this.computer.device, home: '/Users/demo', projects: true, threadPlace: true, worktreeFill: true, threadFolders: true, unlimitedThreads: true, botExport: true, planThreads: true, rev: this.rev, analytics: this.analytics, threadKeepDays: this.threadKeepDays, botThreadStatus: this.botThreadStatus, autoResend: this.autoResend, taskBoard: this.taskBoard, taskBoardIdeas: this.taskBoardIdeas,
           urls: [], backends: [
             { id: 'claude', name: 'Claude Code', available: true, installed: true, signedIn: true, agentMcp: true, command: 'claude', installHint: '' },
             { id: 'codex', name: 'Codex', available: true, installed: true, signedIn: true, agentMcp: true, command: 'codex', installHint: '' },
@@ -396,6 +399,14 @@ export class FakeHost {
       case 'setAutoResend':
         this.autoResend = b.enabled === true
         return { enabled: this.autoResend }
+      case 'setTaskBoard':
+        this.taskBoard = b.enabled === true
+        return { enabled: this.taskBoard }
+      case 'setTaskBoardIdeas':
+        this.taskBoardIdeas = b.enabled === true
+        return { enabled: this.taskBoardIdeas }
+      case 'boardCards':
+        return { cards: [] }
       case 'threadEntries':
         return { entries: this.threadEntries.filter((e) => e.botId === str('threadId')) }
       case 'readPlan': {

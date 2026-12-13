@@ -70,7 +70,9 @@ fn save(hub: &Hub, mut delegation: Delegation) {
     });
     if let Err(error) = saved {
         tracing::warn!(request = %delegation.id, error = format!("{error:#}"), "couldn't save a delegation's status");
+        return;
     }
+    crate::chat::board::moves::delegation_moved(hub, &delegation.id, delegation.status);
 }
 
 /// Request `id` from `from` to `to` was sent (from `from`'s request thread `thread`, if one handed it down).
