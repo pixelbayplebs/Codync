@@ -1,0 +1,25 @@
+The task board keeps your ideas and tasks as cards in five columns: **Ideas**, **To do**, **In progress**, **Review** and **Done**. You and your bots add cards; a card you start becomes a thread of its bot, and moves along the board by itself as that thread works. The board is on the desktop app and the terminal UI, one board per computer. It's off until you turn it on, and with it off nothing changes.
+
+## Turn it on
+
+- **Desktop:** in **Settings → Computers**, turn on **Task board** for the computer. A **Board** entry appears in the window's rail.
+- **Terminal UI:** press `Ctrl-K` and pick **Task board**. Pick **Board** to open it.
+
+Bots that are already talking get the board's tools from their next session.
+
+## Add and move cards
+
+- **Desktop:** **+** (**New idea**) adds a card to Ideas. Drag a card to another column to move it. Click a card to open it: edit its text, pick the bot that works on it, comment, start or delete it.
+- **Terminal UI:** on the board, `h` `l` pick a column, `j` `k` a card; `a` adds an idea, `<` `>` move the card, `c` comments, `s` starts, `D` deletes, `Esc` closes.
+
+You can also ask a bot in its chat: "put *rename the settings page* on the board". Bots can add cards, move them, comment on them and read the board.
+
+## Cards that move by themselves
+
+**Start** gives the card's bot a thread for it. The card goes to **In progress** while the thread works, to **Review** when it reports, and back to **To do** if it failed or you stopped it. A card a bot made for a request to another bot moves the same way as that request goes.
+
+To send a card back, comment on it in Review or Done, for example "fix the empty state too": it goes back to **To do**, and your comments go with it the next time you start it.
+
+## Ideas in free time
+
+With the board on, turn on **Check ideas in free time** (desktop: under the Task board switch; terminal UI: in `Ctrl-K`). Every few minutes, a bot with nothing to do takes the top Ideas card assigned to it and starts a thread to look into it and report back, without changing anything yet. The card then shows up in Review.

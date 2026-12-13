@@ -19,6 +19,7 @@ import {
 import { normalizePullRequest, type PullRequest } from '@shared/pull-request'
 import type { CallLine } from '@shared/calls'
 import { localEntryId } from '@shared/threads'
+import { parseCard, withSnapshot, type BoardMethod } from '@shared/board'
 import { pendingCards, type ThreadModel, type ThreadSetup } from '@shared/work'
 import { normalizePlanText, type PlanText } from '@shared/plans'
 import type { Login } from '@shared/fallbacks'
@@ -424,6 +425,32 @@ export class BotStore extends BotSync {
 
   async setResumeNoticeBot(botId: string | null): Promise<string | null> {
     return (await (await this.ready()).call<{ botId: string | null }>('setResumeNotice', { botId, text: null })).botId
+  }
+
+  /** The task board or its Ideas pass switched: shown at once, put back if the computer refuses. */
+  async setBoardSwitch(key: 'taskBoard' | 'taskBoardIdeas', enabled: boolean) {
+    const before = this[key]
+    this.showBoardSwitch(key, enabled)
+    try {
+      await (await this.ready()).call(key === 'taskBoard' ? 'setTaskBoard' : 'setTaskBoardIdeas', { enabled })
+    } catch (e) {
+      if (before !== undefined) this.showBoardSwitch(key, before)
+      throw e
+    }
+  }
+
+  /** Every card on the board, read again (as the Board page opens), with the `card` events that came meanwhile; they
+   *  keep them after. */
+  async loadCards() {
+    const { cards } = await (await this.ready()).call<{ cards: unknown[] }>('boardCards', {})
+    this.cards = withSnapshot(this.cards, cards.flatMap((raw) => parseCard(raw) ?? []))
+    this.changed()
+  }
+
+  /** A board method (`addCard`, `moveCard`, `commentCard`, `updateCard`, `deleteCard`, `startCard`); the card it
+   *  changed comes back as a `card` event. */
+  async boardCall(method: BoardMethod, body: Record<string, unknown>) {
+    await (await this.ready()).call(method, body)
   }
 
   /** Shown at once, put back if the computer refuses. */

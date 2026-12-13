@@ -52,6 +52,7 @@ Source review, a passing build, local integration tests and production acceptanc
 - [Chat messages](features/chat-messages.md)
 - [Group chats and replies](features/groups-and-replies.md)
 - [Bot-to-bot collaboration](features/bot-collaboration.md)
+- [Task board](features/task-board.md) (optional, off by default: Ideas → To do → In progress → Review → Done; cards move with their thread or request; desktop and TUI)
 - [codync-network](features/codync-network.md) (your computers' network: bots message bots on the user's other computers)
 - [Cloud assistants](features/cloud-assistants.md) (ChatGPT, Claude and others message the bots through the Codync connector)
 - [MCP access](features/mcp-access.md) (outside apps start and follow threads, run routines and workflows, at a level the user picks)

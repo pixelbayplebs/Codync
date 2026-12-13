@@ -239,6 +239,10 @@ pub enum Event {
     FollowUpFired,
     /// A follow-up was dropped before it began (`by`).
     FollowUpCancelled,
+    /// A task board card was added, edited, moved, commented on or deleted (`action`, `by`, `column`).
+    BoardCardChanged,
+    /// A task board card's Start (`by`: `user` or `ideas`) ended (`outcome`).
+    BoardCardStarted,
     /// A bot's `add_task` ended (`outcome`).
     WorkAdded,
     /// A task of a bot's box ended (`outcome`).
@@ -662,6 +666,8 @@ impl Event {
             Self::FollowUpSet => "follow_up_set",
             Self::FollowUpFired => "follow_up_fired",
             Self::FollowUpCancelled => "follow_up_cancelled",
+            Self::BoardCardChanged => "board_card_changed",
+            Self::BoardCardStarted => "board_card_started",
             Self::WorkAdded => "work_added",
             Self::WorkFinished => "work_finished",
             Self::ThreadToolRefused => "thread_tool_refused",

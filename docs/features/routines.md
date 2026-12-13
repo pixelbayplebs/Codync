@@ -22,6 +22,8 @@ A saved webhook routine's form shows its public URL and key (copy, reveal, repla
 with confirmation; TUI `w` copies a curl command and `W` replaces the
 key). Creation/update notices open the routine.
 
+A related, built-in pass that isn't a routine: with the [task board](task-board.md)'s **Check ideas in free time** on, an idle bot takes its top Ideas card every 10 minutes and starts a thread to look into it.
+
 ## Folder
 
 A routine may name a folder its runs work in (`Routine::folder`, `folder` on the wire and in `save_routine`; `hello.routineFolder: true`). Without one a run works where the bot does. With one, its run's thread works in that folder, and `sources::begin` hands the folder to the thread (`Task::setup.cwd`). A folder gone by the time a run starts fails the run with "its folder … is gone" rather than running elsewhere. Every client sends the folder whole on each save; the host keeps a path equal to the one the routine has even while it is gone (a drive not mounted), and a new one must exist. `routine_saved` says whether the saved routine has one (`folder`), never the path.

@@ -56,6 +56,11 @@ fn load(store: &Store, id: &str) -> Option<Delegation> {
     store.kv_get_json(&key(id))
 }
 
+/// Request `id`'s status as tracked now; none: no such request between this computer's bots.
+pub fn status(store: &Store, id: &str) -> Option<Status> {
+    load(store, id).map(|d| d.status)
+}
+
 fn event(delegation: &Delegation) -> Value {
     json!({"type": "delegation", "rev": delegation.rev, "delegation": delegation})
 }
@@ -70,7 +75,9 @@ fn save(hub: &Hub, mut delegation: Delegation) {
     });
     if let Err(error) = saved {
         tracing::warn!(request = %delegation.id, error = format!("{error:#}"), "couldn't save a delegation's status");
+        return;
     }
+    crate::chat::board::moves::delegation_moved(hub, &delegation.id);
 }
 
 /// Request `id` from `from` to `to` was sent (from `from`'s request thread `thread`, if one handed it down).

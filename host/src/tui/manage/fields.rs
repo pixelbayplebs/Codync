@@ -107,6 +107,7 @@ impl App {
                 let r = Reply::SectionRenamed { from: from.clone(), to: to.clone() };
                 self.sheet("renameSection", json!({"from": from, "to": to}), r);
             }
+            Submit::Card(card) => self.submit_card(card.as_ref(), &values),
             Submit::ComputerName => {
                 self.sheet("setComputerName", json!({"name": values.get("name")}), Reply::FieldsSaved);
             }

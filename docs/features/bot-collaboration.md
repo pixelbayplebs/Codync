@@ -102,6 +102,8 @@ The wait outlives a host restart: a lead's request task that waits on its team i
 
 Every request between the computer's bots is tracked as it moves (`chat/team/track.rs`, kv `delegation.<request>`): a `delegation` event `{type, rev, delegation: {id, from, to, thread, status, at, rev}}` goes out under `emit_lock` with a rev of its own, and the `/events` catch-up replays rows past `since`. `status` is `requested` (reserved), `working` (its turn started), `waiting` (its lead thread handed parts down), `answered` or `failed`; `thread` is the lead thread that handed it down, if any. Rows that ended over 7 days ago are dropped when the next request is tracked. The thread page of the desktop app (`TeamCapsule`) and of the TUI shows the parts its thread handed down over the composer: **Team** · each bot and its status. An older client, and the phone apps, ignore the event.
 
+A card of the optional [task board](task-board.md) can follow a request (`add_card` with `requestId`): every tracked status (`track::save`) moves it, In progress while the asked bot works or waits on its team, Review once it answered, To do if it failed.
+
 ## Team management
 
 A bot whose settings have **Manage the team** on (off by default; only the user turns it on, on any client; a client hides the switch for a host that sends no `manageTeam`) also gets the built-in `manage` MCP server, so a lead bot can hire and set up the specialists it needs:

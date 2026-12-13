@@ -40,6 +40,10 @@ impl App {
                     .filter(|(_, _, a)| *a != Action::ResetCredentials || self.credentials_reset)
                     .filter(|(_, _, a)| !matches!(a, Action::ThreadKeep(_)) || self.thread_keep_days.is_some())
                     .filter(|(_, _, a)| *a != Action::AutoResend || self.auto_resend.is_some())
+                    .filter(|(_, _, a)| *a != Action::TaskBoard || self.task_board.is_some())
+                    .filter(|(_, _, a)| {
+                        !matches!(a, Action::Board | Action::TaskBoardIdeas) || self.task_board == Some(true)
+                    })
                     .filter(|(label, _, a)| {
                         let translated = super::palette_label(label, *a);
                         fuzzy(q, &[label, translated.as_ref()])
@@ -68,6 +72,9 @@ impl App {
             Action::Analytics => self.toggle_analytics(),
             Action::AutoOrder => self.toggle_auto_order(),
             Action::AutoResend => self.toggle_auto_resend(),
+            Action::TaskBoard => self.toggle_board(false),
+            Action::TaskBoardIdeas => self.toggle_board(true),
+            Action::Board => self.open_board(),
             Action::ThreadKeep(days) => self.set_thread_keep(days),
             Action::ComputerName => self.ask_computer_name(),
             Action::ResetCredentials => self.ask_reset_credentials(),
@@ -171,6 +178,7 @@ impl App {
             Overlay::Plan(p) => self.plan_key(p, k),
             Overlay::CutIn(c) => self.cut_in_key(c, k),
             Overlay::AllWork(p) => self.all_work_key(p, k),
+            Overlay::Board(p) => self.board_key(p, k),
             Overlay::DevServers(sheet) => self.dev_servers_key(sheet, k),
             Overlay::Details(l) => self.details_key(l, k),
             Overlay::Routine(f) => self.routine_key(f, k),

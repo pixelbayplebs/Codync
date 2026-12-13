@@ -123,6 +123,15 @@ pub async fn serve(bot: String, port: u16, server: Server) -> Result<()> {
             {
                 list.retain(|tool| tool["name"] != crate::chat::work::plan::tools::OPEN);
             }
+            // The card tools only while the board is on, where `thread_may` lets them (the host refuses the rest too).
+            if BOARD_CHAT.get() == Some(&true)
+                && let Some(list) = tools.as_array_mut()
+            {
+                let tools = crate::chat::board::tools::tools().into_iter();
+                list.extend(
+                    tools.filter(|t| crate::chat::work::thread_may(chat, t["name"].as_str().unwrap_or_default())),
+                );
+            }
             ("codync-chat", told, tools)
         }
         Server::Team => ("codync-team", crate::chat::team::INSTRUCTIONS.to_owned(), crate::chat::team::tools()),
@@ -240,11 +249,23 @@ static PLAN_CHAT: OnceLock<bool> = OnceLock::new();
 /// Set as a `chat` server starts for the lead bot (`--lead`): it lists `open_plan`.
 static LEAD_CHAT: OnceLock<bool> = OnceLock::new();
 
-/// Serves the `chat` server for `bot`, a plan thread's when `plan`, the lead bot's when `lead`.
-pub async fn serve_chat(bot: String, port: u16, plan: bool, lead: bool) -> Result<()> {
+/// Set as a `chat` server starts while the task board is on (`--board`): it lists the card tools.
+static BOARD_CHAT: OnceLock<bool> = OnceLock::new();
+
+/// What a `chat` server is for: a plan thread (`plan`), the lead bot (`lead`), a computer with the task board on
+/// (`board`).
+pub struct ChatFlags {
+    pub plan: bool,
+    pub lead: bool,
+    pub board: bool,
+}
+
+/// Serves the `chat` server for `bot`, as `flags` say.
+pub async fn serve_chat(bot: String, port: u16, flags: ChatFlags) -> Result<()> {
     // Set once, as the process starts: there is no earlier value to keep.
-    let _ = PLAN_CHAT.set(plan);
-    let _ = LEAD_CHAT.set(lead);
+    let _ = PLAN_CHAT.set(flags.plan);
+    let _ = LEAD_CHAT.set(flags.lead);
+    let _ = BOARD_CHAT.set(flags.board);
     serve(bot, port, Server::Chat).await
 }
 
@@ -525,6 +546,7 @@ pub(crate) mod tests {
             ("chat/bot", chat_tools(ChatOf::Bot)),
             ("chat/thread", chat_tools(ChatOf::Thread)),
             ("chat/group", chat_tools(ChatOf::Group)),
+            ("chat/board", json!(crate::chat::board::tools::tools())),
             ("manage", crate::chat::manage::tools()),
             ("team", crate::chat::team::tools()),
             ("network", crate::chat::team::assistant::tools()),
@@ -568,6 +590,16 @@ pub(crate) mod tests {
         assert!(host_call(port, "t", "x", &json!({}), Duration::from_secs(5)).await.is_err());
         tokio::time::sleep(Duration::from_millis(1500)).await;
         assert_eq!(received.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn the_card_tools_are_for_the_bots_own_chat_and_its_threads_not_a_group_or_plan() {
+        use crate::chat::work::thread_may;
+        let may = |chat| crate::chat::board::tools::TOOLS.map(|tool| thread_may(chat, tool));
+        assert_eq!(may(ChatOf::Bot), [true; 4]);
+        assert_eq!(may(ChatOf::Thread), [true; 4], "a thread on a card moves and comments on it");
+        assert_eq!(may(ChatOf::Group), [false; 4], "a group's room is no place to change the user's board");
+        assert_eq!(may(ChatOf::Plan), [false; 4]);
     }
 
     #[test]

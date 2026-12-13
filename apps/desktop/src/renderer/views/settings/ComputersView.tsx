@@ -295,6 +295,23 @@ function ManagedComputerCard({ store, ssh: overSSH, nested = false }: { store: B
               </span>
             </Switch>
           ) : null,
+          // Hosts before it have no task board.
+          online && store.taskBoard !== undefined ? (
+            <Switch key="task-board" on={store.taskBoard} onChange={(on) => void store.setBoardSwitch('taskBoard', on).catch((e: unknown) => store.setError(errorText(e)))}>
+              <span className="settings-stack">
+                <Text>{tr('Task board')}</Text>
+                <Text size="caption" tone="secondary">{tr('A Board page with Ideas, To do, In progress, Review and Done. You and the bots add cards; a card moves by itself as its thread or request goes.')}</Text>
+              </span>
+            </Switch>
+          ) : null,
+          online && store.taskBoard === true && store.taskBoardIdeas !== undefined ? (
+            <Switch key="task-board-ideas" on={store.taskBoardIdeas} onChange={(on) => void store.setBoardSwitch('taskBoardIdeas', on).catch((e: unknown) => store.setError(errorText(e)))}>
+              <span className="settings-stack">
+                <Text>{tr('Check ideas in free time')}</Text>
+                <Text size="caption" tone="secondary">{tr('A bot with nothing to do takes its top card in Ideas and looks into it.')}</Text>
+              </span>
+            </Switch>
+          ) : null,
           // Only this computer's app can start its host again.
           online && store === app.local ? <HostWatchdogRows key="watchdog" store={store} /> : null,
           // On macOS and Windows this computer's Codync is this app: its version and update are on the Updates page.

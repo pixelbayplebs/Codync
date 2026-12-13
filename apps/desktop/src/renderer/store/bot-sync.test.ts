@@ -140,3 +140,12 @@ test("a thread's alert passes on unless that thread is on screen", () => {
   receive({ type: 'alert', alert: { ...alert('b'), threadId: 'thread-2' } })
   assert.deepEqual(passed.map((a) => a.threadId), ['thread-2'])
 })
+
+test("the board's cards go when the computer turns the board off", () => {
+  const { store, receive } = storeWithAlerts()
+  const card = { id: 'c1', title: 'Ship it', body: '', column: 'todo' as const, order: 1, comments: [], at: 1, rev: 1 }
+  receive({ type: 'card', card })
+  assert.deepEqual(Object.keys(store.cards), ['c1'])
+  receive({ type: 'taskBoard', enabled: false })
+  assert.deepEqual(store.cards, {})
+})

@@ -51,6 +51,12 @@ export const docSections: { title: string; pages: DocPage[] }[] = [
           "Bots can ask each other for help, hand work off, and, with Manage the team on, create and set up other bots.",
       },
       {
+        slug: "task-board",
+        title: "Task board",
+        description:
+          "An optional board of cards from Ideas to Done, on the desktop app and the terminal UI: cards follow the threads that work on them.",
+      },
+      {
         slug: "cloud-assistants",
         title: "Cloud assistants",
         description:

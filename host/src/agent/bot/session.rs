@@ -160,6 +160,10 @@ impl Actor {
             if name == "chat" && self.cfg.lead && !self.cfg.is_thread() {
                 args.push("--lead");
             }
+            // The card tools, while the task board is on (a session started before it was turned on gets them next).
+            if name == "chat" && !self.cfg.plan && self.hub.task_board() {
+                args.push("--board");
+            }
             servers.push(crate::mcp::acp_server(name, &exe, &args, port));
         }
         Ok(Value::Array(servers))

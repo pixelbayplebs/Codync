@@ -5,6 +5,7 @@
 mod agent;
 mod all_work;
 mod analytics;
+mod board;
 mod bot_chat;
 mod computer;
 mod dev_servers;
@@ -40,6 +41,7 @@ mod workflows;
 
 pub use all_work::{AllWork, AllWorkRow};
 pub use analytics::AnalyticsSheet;
+pub use board::{Board, COLUMNS as BOARD_COLUMNS, column_cards};
 pub use dev_servers::{DevServer, DevServerSummary, DevServersSheet, LogsView, summary as dev_server_summary};
 pub use fields::{handoff_fields, name_fields};
 pub use gear::{Gear, GearRow};
@@ -337,6 +339,8 @@ pub enum Submit {
     Section(String),
     /// A section's new name (its current one), or empty to remove it.
     RenameSection(String),
+    /// A new idea for the task board (`None`), or a comment on that card.
+    Card(Option<String>),
     /// This computer's name, or empty for its hostname (`setComputerName`).
     ComputerName,
     RenameArtifact {

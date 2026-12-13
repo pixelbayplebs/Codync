@@ -37,6 +37,8 @@ reason to lock someone out.
 
 Update notices name which side needs updating and its minimum version: this app, Codync on the named computer, or a cloud computer updating itself.
 
+The [task board](../features/task-board.md) is additive: older apps and the phone apps skip `hello.taskBoard`, `hello.taskBoardIdeas` and the `card`, `taskBoard` and `taskBoardIdeas` events; a host without it has no `taskBoard` in its `hello`, so the desktop app and the TUI show no switch.
+
 Drafts are kept while sending is blocked. A host update restarts the host, so the reconnect
 reads the new `hello` and the notice goes away on its own.
 

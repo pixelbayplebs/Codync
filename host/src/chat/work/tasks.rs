@@ -608,6 +608,16 @@ pub fn task_title(store: &Store, bot: &str, task: &str) -> Option<String> {
     load(store, bot).into_iter().find(|t| t.id == task).map(|t| t.title)
 }
 
+/// Each task of `bot`'s box with its status (the task board moves its cards by them).
+pub fn statuses(store: &Store, bot: &str) -> Vec<(String, Status)> {
+    load(store, bot).into_iter().map(|t| (t.id, t.status)).collect()
+}
+
+/// Whether nothing in `bot`'s box works or waits.
+pub fn box_idle(store: &Store, bot: &str) -> bool {
+    load(store, bot).iter().all(|t| t.status.ended())
+}
+
 pub(super) fn load(store: &Store, bot: &str) -> Vec<Task> {
     store.kv_get(&key(bot)).and_then(|json| serde_json::from_str(&json).ok()).unwrap_or_default()
 }
@@ -615,10 +625,14 @@ pub(super) fn load(store: &Store, bot: &str) -> Vec<Task> {
 /// Changes `bot`'s box. One change at a time, so two can't write over each other.
 // ponytail: one lock for every bot's box; a lock per bot if boxes ever change often enough to wait on each other.
 pub(super) fn change<T>(hub: &Hub, bot: &str, change: impl FnOnce(&mut Vec<Task>) -> Result<T>) -> Result<T> {
-    let _g = hub.work.boxes.locked();
-    let mut tasks = load(&hub.store, bot);
-    let out = change(&mut tasks)?;
-    hub.store.kv_set(&key(bot), &serde_json::to_string(&tasks)?)?;
+    let out = {
+        let _g = hub.work.boxes.locked();
+        let mut tasks = load(&hub.store, bot);
+        let out = change(&mut tasks)?;
+        hub.store.kv_set(&key(bot), &serde_json::to_string(&tasks)?)?;
+        out
+    };
+    crate::chat::board::moves::box_changed(hub, bot);
     Ok(out)
 }
 

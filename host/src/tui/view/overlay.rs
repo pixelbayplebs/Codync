@@ -148,6 +148,7 @@ pub(super) fn overlay(buf: &mut Buffer, area: Rect, app: &mut App, top: &Overlay
         Overlay::Plan(p) => super::plan::plan(buf, area, app, p),
         Overlay::CutIn(c) => super::work::cut_in(buf, area, app, c),
         Overlay::AllWork(p) => super::super::sheets::all_work(buf, area, app, p),
+        Overlay::Board(p) => super::super::sheets::board(buf, area, app, p),
         Overlay::DevServers(sheet) => super::dev_servers::dev_servers(buf, area, app, sheet),
         Overlay::Details(l) => super::super::sheets::details(buf, area, app, l),
         Overlay::Routine(f) => super::super::sheets::routine(buf, area, f),

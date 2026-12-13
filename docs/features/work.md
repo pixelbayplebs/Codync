@@ -1395,6 +1395,10 @@ A nap of the thread that runs long by the wall clock means the computer slept: t
 per thread and reason in a row. Never a title or text. The bot's turn is `turn_finished` `source: watchdog`.
 `CODYNC_WORK_WATCH_SECS` sets the period for the end-to-end test (`work_e2e`).
 
+## Task board
+
+While a computer has its optional [task board](task-board.md) on, a card the user starts (**Start**, `startCard`) becomes a task of its bot (`work::add_thread`), and the card follows that task: In progress while it works, Review once it reported, To do if it failed or was stopped. Every save of a box (`tasks::change`) moves the linked cards after the box lock is released (`board::moves::box_changed`).
+
 ## Limits of this version
 
 - A thread never changes or takes out a line of memory, the bot's own tasks included, also in a turn the user's

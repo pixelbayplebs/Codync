@@ -1,0 +1,71 @@
+/* The task board page: five columns side by side, each a filled lane of cards (visual-language: fill, no border). */
+.board {
+  height: 100%;
+  min-height: 0;
+  padding: 16px 20px;
+}
+.board-columns {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(180px, 1fr));
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.board-column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border-radius: var(--radius-m);
+  background: var(--bubble-user);
+  min-height: 0;
+  overflow-y: auto;
+  transition: background var(--fade);
+}
+.board-column.drop-target {
+  background: rgba(var(--text-rgb), 0.1);
+}
+.board-column-head {
+  padding: 2px 4px;
+}
+.board-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: var(--radius-s);
+  background: var(--background);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: grab;
+  transition: opacity var(--fade);
+}
+.board-card.dragged {
+  opacity: 0.5;
+}
+.card-sheet {
+  padding: 0 20px 20px;
+}
+.card-sheet-body {
+  white-space: pre-wrap;
+  user-select: text;
+}
+.card-sheet-input {
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  outline: none;
+  border-radius: var(--radius-s);
+  background: var(--background);
+  color: var(--text);
+  font: inherit;
+  field-sizing: content;
+  min-height: calc(2lh + 18px);
+  resize: none;
+}
+.card-sheet-space {
+  flex: 1;
+}
