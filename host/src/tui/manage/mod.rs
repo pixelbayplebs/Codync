@@ -230,6 +230,7 @@ pub enum RoutineField {
     Instruction,
     Folder,
     When,
+    Delay,
 }
 
 pub struct RoutineForm {
@@ -238,6 +239,8 @@ pub struct RoutineForm {
     pub name: Editor,
     pub instruction: Editor,
     pub when: Editor,
+    /// The random delay before a scheduled run, in seconds as typed (`jitterSeconds`); empty keeps what it has.
+    pub delay: Editor,
     /// The full path its runs work in, empty for the bot's own folder; `None` on a host without `routineFolder`.
     pub folder: Option<Editor>,
     /// What an edited routine runs on; kept when `when` stays empty.

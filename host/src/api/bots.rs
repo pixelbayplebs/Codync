@@ -672,6 +672,10 @@ pub(super) async fn call(hub: &Arc<Hub>, caller: &Caller, method: &str, b: Value
         "respondDecision" => {
             crate::chat::decision::respond(hub, str_arg(&b, "entryId")?, str_arg(&b, "option")?, None).await?
         }
+        // An option or the user's own words on an agent's own question card.
+        "respondQuestion" => {
+            crate::chat::decision::respond_question(hub, str_arg(&b, "entryId")?, str_arg(&b, "answer")?).await?
+        }
         "respondPermission" => {
             let entry_id = str_arg(&b, "entryId")?;
             let e = hub.store.entry(entry_id).ok_or_else(|| anyhow!("unknown card"))?;

@@ -16,6 +16,7 @@ pub(super) fn routine() -> Routine {
         last_error: None,
         progress: None,
         folder: None,
+        jitter_seconds: 0,
     }
 }
 /// An in-memory store and `Routines` holding `routine()`.
@@ -233,4 +234,26 @@ async fn add_task_needs_a_turn_in_the_bots_own_chat() {
     });
     assert_eq!(add().await.unwrap()["status"], "waiting");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_jitter_is_checked_and_kept_in_whole_seconds_up_to_an_hour() {
+    let body = |jitter: Value| json!({"name": "n", "instruction": "i", "triggers": [{"type": "webhook"}], "jitterSeconds": jitter});
+    let parsed = |jitter: Value| Checked::parse(&body(jitter)).map(|c| c.jitter);
+    assert_eq!(parsed(json!(0)).unwrap(), Some(0));
+    assert_eq!(parsed(json!(3600)).unwrap(), Some(3600));
+    assert_eq!(parsed(json!("120")).unwrap(), Some(120));
+    for bad in [json!(3601), json!(-1), json!(1.5), json!("soon")] {
+        let error = parsed(bad.clone()).expect_err("out of range").to_string();
+        assert!(error.contains("jitterSeconds must be"), "{bad}: {error}");
+    }
+    let none = json!({"name": "n", "instruction": "i", "triggers": [{"type": "webhook"}]});
+    assert_eq!(Checked::parse(&none).unwrap().jitter, None, "absent: as it was");
+}
+
+#[test]
+fn a_routine_shows_its_jitter() {
+    let mut r = routine();
+    r.jitter_seconds = 45;
+    assert_eq!(public(&r)["jitterSeconds"], 45);
 }

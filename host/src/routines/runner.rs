@@ -274,6 +274,11 @@ impl Routines {
     }
 
     fn schedule_due(&self, store: &Store, now: i64) -> Result<()> {
+        self.schedule_due_with(store, now, &mut super::schedule::roll)
+    }
+
+    /// [`Self::schedule_due`], `roll` the jitter's random draw.
+    fn schedule_due_with(&self, store: &Store, now: i64, roll: &mut impl FnMut(u32) -> u32) -> Result<()> {
         let due = self
             .state
             .locked()
@@ -296,7 +301,7 @@ impl Routines {
                         match trigger.advance(at, now) {
                             Ok(future) => {
                                 fired = true;
-                                *next = future;
+                                *next = trigger.jittered(future, routine.jitter_seconds, roll);
                             }
                             Err(error) => {
                                 routine.enabled = false;
@@ -392,6 +397,29 @@ mod tests {
         assert_eq!(state.routines[0].next_runs[0], Some(240_000));
         assert_eq!(state.runs.len(), 2);
         assert_eq!(state.runs.iter().filter(|r| r.status == Status::Pending).count(), 1);
+    }
+
+    #[test]
+    fn a_cron_routine_with_a_jitter_plans_its_next_run_that_much_later() {
+        let store = Store::open(std::path::Path::new(":memory:")).unwrap();
+        let routines = Routines::default();
+        let mut routine = super::super::tests::routine();
+        let hourly = super::super::Trigger::Cron { expression: "0 * * * *".into(), time_zone: "UTC".into() };
+        // The hour after now as croner gives it (it keeps now's milliseconds), with no delay.
+        let next_hour = hourly.next(3_600_500).unwrap().expect("a next hour");
+        routine.triggers = vec![hourly];
+        routine.next_runs = vec![Some(3_600_000)];
+        routine.jitter_seconds = 600;
+        routines
+            .change(&store, |s| {
+                s.routines.push(routine);
+                Ok(())
+            })
+            .unwrap();
+        routines.schedule_due_with(&store, 3_600_500, &mut |max| max / 2).unwrap();
+        let state = routines.state.locked();
+        assert_eq!(state.runs.len(), 1, "the due run is queued at once");
+        assert_eq!(state.routines[0].next_runs[0], Some(next_hour + 300_000), "the next hour, plus the roll");
     }
 
     #[test]

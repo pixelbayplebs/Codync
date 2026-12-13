@@ -215,6 +215,11 @@ function registerIPC(tray: Tray) {
   })
   ipcMain.handle('app:launchAtLogin', () => launchAtLogin())
   ipcMain.handle('app:setLaunchAtLogin', (_e, on: boolean) => setLaunchAtLogin(on))
+  ipcMain.handle('app:hostWatchdog', () => !host.watchdogFiles.paused)
+  ipcMain.handle('app:setHostWatchdog', async (_e, on: boolean) => {
+    await host.watchdogFiles.setPaused(!on)
+    return !host.watchdogFiles.paused
+  })
   ipcMain.handle('app:resetAllData', async () => {
     // Tell paired devices first: connected ones see "No access" at once, and the account drops
     // this computer instead of keeping an unreachable older copy of it.

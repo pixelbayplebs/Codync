@@ -26,6 +26,8 @@ export interface Routine {
   triggerDescriptions: string[]
   nextRunAt?: number | null
   timeoutSeconds?: number | null
+  /** A scheduled (cron) run starts up to this many seconds after its time, at random; 0 or absent: on time. */
+  jitterSeconds?: number | null
   lastError?: string | null
   /** The folder its runs work in (each in a thread of its own); null or absent: the bot's own. */
   folder?: string | null

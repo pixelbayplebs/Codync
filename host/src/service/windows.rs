@@ -33,7 +33,10 @@ pub fn stop() -> Result<()> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status();
-    wait_for_host_exit()
+    wait_for_host_exit()?;
+    // `taskkill /F` gives the host no clean stop of its own: this stop was asked for, so no resume notice.
+    crate::resume_notice::stopped(&data_dir());
+    Ok(())
 }
 
 pub fn start() -> Result<()> {

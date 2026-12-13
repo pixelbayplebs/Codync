@@ -13,6 +13,8 @@ Source review, a passing build, local integration tests and production acceptanc
 | Understand clients, host, cloud and data ownership | [Architecture](architecture/overview.md), [conversation runtime](architecture/conversation-runtime.md) |
 | Change who may reach a computer (sign-in, accounts, pairing) | [Connections and accounts](architecture/connections.md) |
 | Change how a bot's agent process survives a host restart | [Agent shim](architecture/agent-shim.md) |
+| Change what restarts a stopped host, or the notice a bot gets after it | [Host watchdog](features/host-watchdog.md) |
+| Let programs on this computer use the API with a scoped token | [Public API](reference/public-api.md) |
 | Change how Claude Code or Codex is driven (stream-json, app-server, Codync's own ACP adapter) | [Native adapters](architecture/native-adapters.md) |
 | Understand how a bot's chat, threads, event box, seats, locks and reports fit together | [Bots, threads and work](architecture/conversation-runtime.md#bots-threads-and-work), then [work](features/work.md) |
 | Work on the macOS, Linux and Windows desktop app (Electron) | [Desktop app](architecture/desktop-app.md), [desktop styles](guides/desktop-styles.md) |

@@ -175,6 +175,8 @@ const bridge: CodyncBridge = {
     showInDock: async () => true,
     setShowInDock: async () => true,
     launchAtLogin: async () => false,
+    hostWatchdog: async () => true,
+    setHostWatchdog: async (on) => on,
     openSettings() {},
     // A sign-in the user leaves: the caller stops quietly.
     authenticate: () => notice(null).then(() => Promise.reject(new Error(UNREACHABLE))),

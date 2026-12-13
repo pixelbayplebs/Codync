@@ -5,6 +5,7 @@ mod agent;
 mod analytics;
 mod analytics_cli;
 mod api;
+mod api_token_cli;
 mod background;
 mod chat;
 mod cloud_cli;
@@ -26,7 +27,9 @@ mod network_cli;
 mod pair_cli;
 mod profiles;
 mod prompt;
+mod public_api;
 mod remote;
+mod resume_notice;
 mod routines;
 mod screen;
 mod send_cli;
@@ -134,6 +137,13 @@ enum Sub {
         port: u16,
         #[command(subcommand)]
         action: Option<pair_cli::AccessAction>,
+    },
+    /// Make, list or revoke API tokens for programs on this computer (the public API).
+    ApiToken {
+        #[arg(long, default_value_t = service::DEFAULT_PORT)]
+        port: u16,
+        #[command(subcommand)]
+        action: Option<api_token_cli::Action>,
     },
     /// Show or change the Codync cloud (reach this computer from anywhere).
     Cloud(cloud_cli::CloudArgs),
@@ -459,6 +469,7 @@ async fn host_main() -> Result<()> {
             }
         },
         Sub::Access { port, action } => pair_cli::access(port, action.unwrap_or(pair_cli::AccessAction::List)).await,
+        Sub::ApiToken { port, action } => api_token_cli::run(port, action.unwrap_or(api_token_cli::Action::List)).await,
         Sub::Cloud(args) => cloud_cli::run(args).await,
         Sub::Analytics(args) => analytics_cli::run(args).await,
         Sub::Network(args) => network_cli::run(args).await,
@@ -600,6 +611,7 @@ async fn host_main() -> Result<()> {
 
 async fn serve(bind: Option<std::net::IpAddr>, port: u16) -> Result<()> {
     let _instance_lock = tokio::task::spawn_blocking(service::lock_host).await??;
+    let unclean = tokio::task::spawn_blocking(|| resume_notice::started(&service::data_dir())).await?;
     tokio::task::spawn_blocking(service::capture_binary_identity).await??;
     let bind = match bind {
         Some(addr) => addr,
@@ -633,6 +645,7 @@ async fn serve(bind: Option<std::net::IpAddr>, port: u16) -> Result<()> {
         analytics::capture(&hub, analytics::Event::HostRestartedStuck, serde_json::Map::new());
     }
     watchdog::start(&hub, service::data_dir(), service::started_by_service());
+    resume_notice::start(&hub, unclean);
     let agent_checks = background::start(&hub);
     tokio::spawn(commit_identity_upgrade());
     tracing::info!(version = env!("CARGO_PKG_VERSION"), %bind, port, "codync-host listening");
@@ -650,6 +663,7 @@ async fn serve(bind: Option<std::net::IpAddr>, port: u16) -> Result<()> {
     background::stop_agent_checks(agent_checks).await;
     codync_agent::acp::stop_all().await;
     analytics::flush_now(&hub).await;
+    resume_notice::stopped(&service::data_dir());
     tracing::info!("codync-host stopped");
     // A keychain read may still wait on an unlock prompt; dropping the runtime would wait for it.
     std::process::exit(0)

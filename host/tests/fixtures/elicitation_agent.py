@@ -1,6 +1,6 @@
 """ACP agent that asks the user a question mid-turn with `elicitation/create`, the way Hermes sends its clarify
-prompts: one `answer` field, free text (ASK_TEXT), one of a few options (ASK_CHOICE), yes or no (ASK_YESNO) or several
-options (ASK_MULTI). A prompt saying ELSEWHERE asks for a session the host never opened. The turn waits for the reply,
+prompts: one `answer` field, free text (ASK_TEXT), one of a few options (ASK_CHOICE), yes or no (ASK_YESNO), several
+options (ASK_MULTI) or a few options or the user's own words (ASK_OPTIONS). A prompt saying ELSEWHERE asks for a session the host never opened. The turn waits for the reply,
 logs it to responses.jsonl in its folder and ends saying what came back. Each request it gets goes to requests.jsonl."""
 
 import json
@@ -11,6 +11,11 @@ FIELDS = {
     "ASK_CHOICE": {"type": "string", "enum": ["sqlite", "postgres"], "default": "postgres"},
     "ASK_YESNO": {"type": "boolean"},
     "ASK_MULTI": {"type": "array", "items": {"type": "string", "enum": ["lint", "test"]}},
+    # As the native adapters ask Claude Code's AskUserQuestion: titled options beside any string.
+    "ASK_OPTIONS": {"type": "string", "title": "Database", "anyOf": [
+        {"const": "sqlite", "title": "SQLite", "description": "One file"},
+        {"const": "postgres", "title": "Postgres"},
+        {"type": "string"}]},
 }
 
 waiting = None  # (prompt id, question id) while the turn waits for the reply

@@ -493,6 +493,7 @@ pub fn answered(event: Event, mut p: Map<String, Value>, answer: &Value) -> Opti
         // Whether the saved routine names a folder of its own (kept or just set), never the path.
         Event::RoutineSaved => {
             p.insert("folder".into(), (!answer["routine"]["folder"].is_null()).into());
+            p.insert("jittered".into(), answer["routine"]["jitterSeconds"].as_u64().is_some_and(|s| s > 0).into());
         }
         // An id it couldn't quote: the message went out without the quote.
         Event::BotQuoted => {

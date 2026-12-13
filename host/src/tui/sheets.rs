@@ -118,7 +118,7 @@ pub fn routine(buf: &mut Buffer, area: Rect, f: &RoutineForm) {
     let t = theme();
     // The folder row and its hint push the schedule down.
     let d = if f.folder.is_some() { 3 } else { 0 };
-    let r = centered(area, 84, 15 + d);
+    let r = centered(area, 84, 17 + d);
     let title = if f.id.is_some() { "Edit routine" } else { "New routine" };
     let inner = frame_box(buf, r, t.text, t.panel, Some((title, t.text)));
     let label = |on: bool| if on { t.bold } else { t.secondary }.patch(t.panel);
@@ -163,6 +163,11 @@ pub fn routine(buf: &mut Buffer, area: Rect, f: &RoutineForm) {
         None => (format!("times in {}; end with a zone to change it", crate::routines::local_zone()), t.dim),
     };
     put(buf, vx, inner.y + 10 + d, vw, &zone_hint, zone_style.patch(t.panel));
+    let on = f.field == RoutineField::Delay;
+    put(buf, inner.x, inner.y + 12 + d, 9, "Delay", label(on));
+    input_line(buf, at(inner.y + 12 + d), inner.y + 12 + d, &f.delay, "0", on, false);
+    let hint = "seconds, up to 3600: a schedule's runs start that much later at most, at random";
+    put(buf, vx, inner.y + 13 + d, vw, hint, t.dim.patch(t.panel));
     let by = inner.bottom() - 1;
     if let Some(e) = &f.error {
         put(buf, inner.x, by - 1, inner.width, e, t.red.patch(t.panel));

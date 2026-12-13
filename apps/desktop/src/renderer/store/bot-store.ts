@@ -403,6 +403,29 @@ export class BotStore extends BotSync {
     }
   }
 
+  /** This computer's API tokens and the latest writes made with them (`apiTokens`, local only). */
+  async apiTokens(): Promise<unknown> {
+    return (await this.ready()).call('apiTokens')
+  }
+
+  /** A new API token; its secret, returned this once. */
+  async createApiToken(name: string, scope: string): Promise<string> {
+    return (await (await this.ready()).call<{ token: string }>('createApiToken', { name, scope })).token
+  }
+
+  async revokeApiToken(id: string) {
+    await (await this.ready()).call('revokeApiToken', { id })
+  }
+
+  /** The bot this computer tells after its host came back from an unexpected stop; null: no one. */
+  async resumeNoticeBot(): Promise<string | null> {
+    return (await (await this.ready()).call<{ botId: string | null }>('resumeNotice')).botId
+  }
+
+  async setResumeNoticeBot(botId: string | null): Promise<string | null> {
+    return (await (await this.ready()).call<{ botId: string | null }>('setResumeNotice', { botId, text: null })).botId
+  }
+
   /** Shown at once, put back if the computer refuses. */
   async setAutoResend(enabled: boolean) {
     const before = this.autoResend
@@ -527,8 +550,26 @@ export class BotStore extends BotSync {
   /** Presses one of a choice card's options (`request_decision`): the choice reaches the bot (or the thread that
    *  asked) as the user's next message, from the computer. */
   decide(entry: Entry, option: string) {
+    if (entry.data.agentQuestion) return this.answerQuestion(entry, option)
     this.answer(entry, option, async (c) => {
       await c.call('respondDecision', { entryId: entry.id, option })
+      // The card's own update follows on the events stream; hold the spinner until then.
+      await sleep(2000)
+    })
+  }
+
+  /** The user's own words on a choice card: an ordinary message, which the computer takes as the answer; on an
+   *  agent's own question, the card's answer itself. */
+  ownAnswer(entry: Entry, text: string) {
+    if (entry.data.agentQuestion) this.answerQuestion(entry, text)
+    else this.send(text, entry.botId)
+  }
+
+  /** Answers an agent's own question card (`agentQuestion`) with an option or the user's own words, on the card
+   *  itself (`respondQuestion`): never a chat message, so it answers a thread's card too. */
+  answerQuestion(entry: Entry, answer: string) {
+    this.answer(entry, answer, async (c) => {
+      await c.call('respondQuestion', { entryId: entry.id, answer })
       // The card's own update follows on the events stream; hold the spinner until then.
       await sleep(2000)
     })

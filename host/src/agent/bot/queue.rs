@@ -1,6 +1,6 @@
 //! Commands from clients and the queue of turns waiting for the bot.
 
-use super::decisions::Picked;
+use super::decisions::{Picked, Reply};
 use super::{Actor, CANCEL_GRACE, Cmd, Done, HostTurn, Inflight, NoticeStyle, Queued, RESUME_PROMPT, StartedBy};
 use crate::agent::fallback::carry::Change;
 use crate::agent::own_memory;
@@ -81,9 +81,14 @@ impl Actor {
                     let answer = if self.open_card.as_ref().is_some_and(|card| card.id == entry_id) {
                         self.answer_open_card(&entry_id, &choice, by.as_ref().map_or(Picked::User, Picked::App))
                     } else {
-                        self.decided(&entry_id, &choice, None, by.as_ref())
+                        self.decided(&entry_id, &choice, Reply::Press, by.as_ref())
                     };
                     let _ = reply.send(answer);
+                }
+            }
+            Cmd::Question { entry_id, answer, reply } => {
+                if !reply.is_closed() {
+                    let _ = reply.send(self.answer_question(&entry_id, &answer));
                 }
             }
             Cmd::AnswerForUser { answer, message, reply } => {

@@ -11,7 +11,7 @@
 
 mod agents;
 mod identity;
-mod slot;
+pub(crate) mod slot;
 
 pub use agents::{Agent, SignIn, SignedIn, agent, agents, antigravity_cli_signed_in, antigravity_registry_signed_in};
 pub use identity::jwt_claims;
