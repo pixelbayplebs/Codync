@@ -3016,5 +3016,6 @@
   "s starts": "s avvia",
   "D deletes": "D elimina",
   "task board (on in ^k task board): ← → ↑ ↓ pick, < > move a card": "bacheca delle attività (attivala in ^k bacheca delle attività): ← → ↑ ↓ scegli, < > sposta una scheda",
-  "on the board: add an idea / comment / start its thread / delete": "sulla bacheca: aggiungi un'idea / commenta / avvia il suo thread / elimina"
+  "on the board: add an idea / comment / start its thread / delete": "sulla bacheca: aggiungi un'idea / commenta / avvia il suo thread / elimina",
+  "The workflow starts from what you write. ⇧↵ new line, ↵ runs.": "Il workflow parte da ciò che scrivi. ⇧↵ nuova riga, ↵ avvia."
 }

@@ -3016,5 +3016,6 @@
   "s starts": "s 开始",
   "D deletes": "D 删除",
   "task board (on in ^k task board): ← → ↑ ↓ pick, < > move a card": "任务看板（在 ^k 任务看板中开启）：← → ↑ ↓ 选择，< > 移动卡片",
-  "on the board: add an idea / comment / start its thread / delete": "看板上：添加想法 / 评论 / 开始其线程 / 删除"
+  "on the board: add an idea / comment / start its thread / delete": "看板上：添加想法 / 评论 / 开始其线程 / 删除",
+  "The workflow starts from what you write. ⇧↵ new line, ↵ runs.": "工作流从你写的内容开始。⇧↵ 换行，↵ 运行。"
 }

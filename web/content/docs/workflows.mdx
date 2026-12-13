@@ -40,7 +40,7 @@ A step that runs more than 20 times in one run (a loop that never ends) fails wi
 
 ## Webhooks and schedules
 
-A trigger can be manual, manual with prompt, a schedule, or a webhook. With **Manual with prompt**, Run opens a box like a chat's: write what this run should work on and add files (pick, drop or paste them, up to 20). The words go to the next steps, and every assistant in the run gets the files. Close the box to start nothing. The run's history shows what you wrote and the file names. The terminal UI can pick this trigger but can't write the prompt, so run it from the desktop. The schedule uses the same time and time zone fields as a routine. A webhook has a URL and a secret. The secret is hidden until you reveal it. Rotating it asks you to confirm, and the previous secret stops working.
+A trigger can be manual, manual with prompt, a schedule, or a webhook. With **Manual with prompt**, Run opens a box like a chat's: write what this run should work on and add files (pick, drop or paste them, up to 20). The words go to the next steps, and every assistant in the run gets the files. Close the box to start nothing. The run's history shows what you wrote and the file names. In the terminal UI, `r` opens a box for the prompt instead (words only; add files from the desktop). Esc starts nothing. The schedule uses the same time and time zone fields as a routine. A webhook has a URL and a secret. The secret is hidden until you reveal it. Rotating it asks you to confirm, and the previous secret stops working.
 
 Someone calling the webhook while a run is already going gets a busy response and can try again later. A paused workflow refuses the call.
 

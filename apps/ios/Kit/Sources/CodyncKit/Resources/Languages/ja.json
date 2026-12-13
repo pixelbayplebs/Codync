@@ -3016,5 +3016,6 @@
   "s starts": "s 開始",
   "D deletes": "D 削除",
   "task board (on in ^k task board): ← → ↑ ↓ pick, < > move a card": "タスクボード（^k タスクボードでオン）: ← → ↑ ↓ 選択、< > カードを移動",
-  "on the board: add an idea / comment / start its thread / delete": "ボード上: アイデアを追加 / コメント / スレッドを開始 / 削除"
+  "on the board: add an idea / comment / start its thread / delete": "ボード上: アイデアを追加 / コメント / スレッドを開始 / 削除",
+  "The workflow starts from what you write. ⇧↵ new line, ↵ runs.": "書いた内容からワークフローが始まります。⇧↵ で改行、↵ で実行。"
 }

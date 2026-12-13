@@ -8,7 +8,7 @@ The implementation spec is [the design](../design/workflows.md). A script the ca
 
 ## What a run does
 
-One workflow has at most one open run. Starting another returns `A run is already in progress`. A trigger set to Manual with prompt asks for a prompt when it runs: on the desktop a sheet with the chat's message box takes words and files, which become the trigger's output and the files of every agent step (the run's history shows them); without text or a file the host refuses the run ([prompted runs](../design/workflows.md#prompted-runs)). A manual run of a graph that has steps and no trigger starts from the steps with no incoming line. A blank canvas, a script, or a schedule or webhook without a trigger returns `Add a trigger first`.
+One workflow has at most one open run. Starting another returns `A run is already in progress`. A trigger set to Manual with prompt asks for a prompt when it runs: on the desktop a sheet with the chat's message box takes words and files, which become the trigger's output and the files of every agent step (the run's history shows them); in the terminal UI `r` reads the workflow first and, for such a trigger, opens a prompt box (text only, no files) before the run starts; without text or a file the host refuses the run ([prompted runs](../design/workflows.md#prompted-runs)). A manual run of a graph that has steps and no trigger starts from the steps with no incoming line. A blank canvas, a script, or a schedule or webhook without a trigger returns `Add a trigger first`.
 
 A manual run is allowed while the workflow is paused. A schedule or webhook does not start a paused workflow. Pausing does not cancel the run that is already going, and it does not bump the graph revision.
 

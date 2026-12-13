@@ -36,6 +36,7 @@ mod when;
 mod work;
 mod workflow_edit;
 mod workflow_outline;
+mod workflow_prompt;
 mod workflow_sync;
 mod workflows;
 
@@ -150,6 +151,8 @@ pub enum Reply {
     /// `loginShellVariables`, for the import list of that login profile.
     ShellVariables(String),
     FieldsSaved,
+    /// `startWorkflowRun` from the prompt box: the box closes and the run opens.
+    WorkflowPrompted,
     /// `installConnector` from a connector's form (its Connect): saved like `FieldsSaved`, and how it ended is reported.
     ConnectorInstalled,
     /// `renameWork` from a Fields sheet: saved like `FieldsSaved`, and an older thread's row takes the name.
@@ -188,6 +191,8 @@ pub enum WorkflowReply {
     Run(String),
     Deleted,
     Versions(String),
+    /// The workflow read for a manual run (its id): it starts, or asks for its prompt first.
+    Start(String),
 }
 
 /// A read-only conversation between `bot` and `peer`, scrolled from the bottom.
@@ -341,6 +346,8 @@ pub enum Submit {
     RenameSection(String),
     /// A new idea for the task board (`None`), or a comment on that card.
     Card(Option<String>),
+    /// The prompt of a manual run of this workflow (its id).
+    WorkflowPrompt(String),
     /// This computer's name, or empty for its hostname (`setComputerName`).
     ComputerName,
     RenameArtifact {

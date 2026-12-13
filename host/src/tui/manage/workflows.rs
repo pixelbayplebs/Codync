@@ -178,6 +178,7 @@ impl App {
             WorkflowReply::Run(id) => self.workflow_run_loaded(&id, v),
             WorkflowReply::Deleted => self.workflow_deleted(""),
             WorkflowReply::Versions(id) => self.workflow_versions_loaded(&id, v),
+            WorkflowReply::Start(id) => self.start_or_ask(&id, v),
         }
     }
 
@@ -453,11 +454,9 @@ impl App {
             self.flash("A run is already in progress");
             return;
         }
-        self.sheet(
-            "startWorkflowRun",
-            json!({"id": id, "requestId": uuid::Uuid::new_v4().to_string()}),
-            Reply::Workflow(WorkflowReply::Started),
-        );
+        // Read first: a trigger that asks for a prompt opens the prompt box instead.
+        let reply = Reply::Workflow(WorkflowReply::Start(id.to_owned()));
+        self.sheet("workflow", json!({"id": id, "reveal": false}), reply);
     }
 
     fn stop_open(&mut self, sheet: &WorkflowSheet) {
